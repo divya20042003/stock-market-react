@@ -1,0 +1,451 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #0B1120;
+    color: #F8FAFC;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B1120;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1E293B;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+/* Glassmorphic and glowing utility styles */
+.card-dark {
+  background-color: #10192E;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 0.75rem;
+}
+
+.card-dark:hover {
+  border-color: rgba(59, 130, 246, 0.2);
+}
+
+.subtle-border {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* ==========================================================================
+   LIGHT MODE SYSTEM THEME (CLEAN, MODERN & HIGH-CONTRAST)
+   ========================================================================== */
+
+html.light,
+html.light body {
+  background-color: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+
+html.light ::-webkit-scrollbar-track {
+  background: #F1F5F9 !important;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #CBD5E1 !important;
+}
+
+html.light ::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8 !important;
+}
+
+/* 1. Main Backgrounds, Headers & Cards */
+html.light main,
+html.light #root > div {
+  background-color: #F1F5F9 !important;
+}
+
+html.light header,
+html.light aside,
+html.light .bg-\[\#10192E\],
+html.light .bg-\[\#0F172A\],
+html.light .bg-\[\#111C33\],
+html.light .bg-\[\#15233e\],
+html.light .bg-slate-900,
+html.light .bg-slate-950,
+html.light .card-dark {
+  background-color: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
+  color: #0F172A !important;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+}
+
+/* Secondary dark backgrounds like modal footers & subpanels */
+html.light .bg-\[\#0B1120\] {
+  background-color: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+}
+
+html.light .bg-\[\#131F37\],
+html.light div[class*="bg-[#131F37]"] {
+  background-color: #F8FAFC !important;
+  border-color: #E2E8F0 !important;
+}
+
+/* 2. Borders & Dividers */
+html.light .border-slate-800,
+html.light .border-slate-800\/80,
+html.light .border-slate-800\/60,
+html.light .border-slate-800\/50,
+html.light .border-slate-700,
+html.light .border-slate-700\/60,
+html.light .border-slate-700\/80,
+html.light .subtle-border {
+  border-color: #E2E8F0 !important;
+}
+
+html.light .divide-slate-800,
+html.light .divide-slate-800\/50,
+html.light .divide-slate-800\/60 {
+  border-color: #E2E8F0 !important;
+}
+
+/* 3. Base Typography */
+html.light .text-white {
+  color: #0F172A !important;
+}
+
+html.light .text-slate-100,
+html.light .text-slate-200 {
+  color: #1E293B !important;
+}
+
+html.light .text-slate-300 {
+  color: #334155 !important;
+}
+
+html.light .text-slate-400 {
+  color: #64748B !important;
+}
+
+html.light .text-slate-500 {
+  color: #64748B !important;
+}
+
+/* 4. SOLID PRIMARY & ACCENT BUTTONS (Keep PURE WHITE text & icons on dark colored fills) */
+html.light .bg-blue-600,
+html.light .bg-blue-500,
+html.light .bg-emerald-600,
+html.light .bg-emerald-500,
+html.light .bg-green-600,
+html.light .bg-rose-600,
+html.light .bg-rose-500,
+html.light .bg-red-600,
+html.light .bg-red-500,
+html.light .bg-amber-600,
+html.light .bg-indigo-600,
+html.light .bg-purple-600 {
+  color: #FFFFFF !important;
+}
+
+html.light .bg-blue-600 *,
+html.light .bg-blue-500 *,
+html.light .bg-emerald-600 *,
+html.light .bg-emerald-500 *,
+html.light .bg-green-600 *,
+html.light .bg-rose-600 *,
+html.light .bg-rose-500 *,
+html.light .bg-red-600 *,
+html.light .bg-red-500 *,
+html.light .bg-amber-600 *,
+html.light .bg-indigo-600 *,
+html.light .bg-purple-600 * {
+  color: #FFFFFF !important;
+}
+
+html.light .bg-blue-600 svg,
+html.light .bg-blue-500 svg,
+html.light .bg-emerald-600 svg,
+html.light .bg-emerald-500 svg,
+html.light .bg-green-600 svg,
+html.light .bg-rose-600 svg,
+html.light .bg-rose-500 svg,
+html.light .bg-red-600 svg,
+html.light .bg-red-500 svg,
+html.light .bg-amber-600 svg,
+html.light .bg-indigo-600 svg,
+html.light .bg-purple-600 svg {
+  stroke: #FFFFFF !important;
+  color: #FFFFFF !important;
+}
+
+/* 5. SECONDARY & NEUTRAL BUTTONS (Cancel, Close Ledger, Quick Dates, Secondary actions) */
+html.light button.bg-slate-800,
+html.light button.bg-slate-700,
+html.light button.bg-slate-900,
+html.light .bg-slate-800:is(button, a),
+html.light .bg-slate-700:is(button, a),
+html.light .bg-slate-900:is(button, a) {
+  background-color: #F1F5F9 !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #1E293B !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+}
+
+html.light button.bg-slate-800:hover,
+html.light button.bg-slate-700:hover,
+html.light button.bg-slate-900:hover,
+html.light .bg-slate-800:is(button, a):hover,
+html.light .bg-slate-700:is(button, a):hover,
+html.light .bg-slate-900:is(button, a):hover {
+  background-color: #E2E8F0 !important;
+  border-color: #94A3B8 !important;
+  color: #0F172A !important;
+}
+
+html.light button.bg-slate-800 *,
+html.light button.bg-slate-700 *,
+html.light button.bg-slate-900 *,
+html.light .bg-slate-800:is(button, a) *,
+html.light .bg-slate-700:is(button, a) *,
+html.light .bg-slate-900:is(button, a) * {
+  color: #1E293B !important;
+}
+
+html.light button.bg-slate-800 svg,
+html.light button.bg-slate-700 svg,
+html.light button.bg-slate-900 svg {
+  stroke: #475569 !important;
+}
+
+/* 6. NEUTRAL PILLS & BADGES (e.g. Cash payment pill, small note tags) */
+html.light span.bg-slate-800,
+html.light span.bg-slate-700 {
+  background-color: #F1F5F9 !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #334155 !important;
+}
+
+html.light span.bg-slate-800 *,
+html.light span.bg-slate-700 * {
+  color: #334155 !important;
+}
+
+/* 7. HIGH-CONTRAST COLORED BADGES & STATUS PILLS */
+/* Blue Badges (Customer Ledger Account, Payment Mode, etc.) */
+html.light .bg-blue-500\/10,
+html.light .bg-blue-500\/15,
+html.light .bg-blue-500\/20,
+html.light .bg-blue-600\/10,
+html.light .bg-blue-600\/20 {
+  background-color: #EFF6FF !important;
+  border-color: #BFDBFE !important;
+  color: #1D4ED8 !important;
+}
+html.light .bg-blue-500\/10 *,
+html.light .bg-blue-500\/15 *,
+html.light .bg-blue-500\/20 *,
+html.light .bg-blue-600\/10 *,
+html.light .bg-blue-600\/20 * {
+  color: #1D4ED8 !important;
+}
+
+/* Cyan Badges (e.g. 'With Bill') */
+html.light .bg-cyan-500\/10,
+html.light .bg-cyan-500\/15,
+html.light .bg-cyan-500\/20 {
+  background-color: #ECFEFF !important;
+  border-color: #A5F3FC !important;
+  color: #0E7490 !important;
+}
+html.light .bg-cyan-500\/10 *,
+html.light .bg-cyan-500\/15 *,
+html.light .bg-cyan-500\/20 * {
+  color: #0E7490 !important;
+}
+
+/* Emerald & Green Badges (e.g. 'Paid', 'Cleared on Date', Date pills) */
+html.light .bg-emerald-500\/10,
+html.light .bg-emerald-500\/15,
+html.light .bg-emerald-500\/20,
+html.light .bg-emerald-600\/10,
+html.light .bg-emerald-600\/20,
+html.light .bg-green-500\/10,
+html.light .bg-green-500\/20 {
+  background-color: #ECFDF5 !important;
+  border-color: #A7F3D0 !important;
+  color: #047857 !important;
+}
+html.light .bg-emerald-500\/10 *,
+html.light .bg-emerald-500\/15 *,
+html.light .bg-emerald-500\/20 *,
+html.light .bg-emerald-600\/10 *,
+html.light .bg-emerald-600\/20 *,
+html.light .bg-green-500\/10 *,
+html.light .bg-green-500\/20 * {
+  color: #047857 !important;
+}
+
+/* Amber Badges (e.g. 'Without Bill', 'Partial') */
+html.light .bg-amber-500\/10,
+html.light .bg-amber-500\/15,
+html.light .bg-amber-500\/20,
+html.light .bg-amber-600\/10,
+html.light .bg-amber-600\/20 {
+  background-color: #FFFBEB !important;
+  border-color: #FDE68A !important;
+  color: #B45309 !important;
+}
+html.light .bg-amber-500\/10 *,
+html.light .bg-amber-500\/15 *,
+html.light .bg-amber-500\/20 *,
+html.light .bg-amber-600\/10 *,
+html.light .bg-amber-600\/20 * {
+  color: #B45309 !important;
+}
+
+/* Rose & Red Badges (e.g. 'Unpaid', Pending Balance, Danger actions) */
+html.light .bg-rose-500\/10,
+html.light .bg-rose-500\/15,
+html.light .bg-rose-500\/20,
+html.light .bg-red-500\/10,
+html.light .bg-red-500\/15,
+html.light .bg-red-500\/20 {
+  background-color: #FEF2F2 !important;
+  border-color: #FECACA !important;
+  color: #B91C1C !important;
+}
+html.light .bg-rose-500\/10 *,
+html.light .bg-rose-500\/15 *,
+html.light .bg-rose-500\/20 *,
+html.light .bg-red-500\/10 *,
+html.light .bg-red-500\/15 *,
+html.light .bg-red-500\/20 * {
+  color: #B91C1C !important;
+}
+
+/* Indigo & Purple Badges */
+html.light .bg-indigo-500\/10,
+html.light .bg-indigo-500\/15,
+html.light .bg-indigo-500\/20 {
+  background-color: #EEF2FF !important;
+  border-color: #C7D2FE !important;
+  color: #4338CA !important;
+}
+html.light .bg-indigo-500\/10 *,
+html.light .bg-indigo-500\/15 *,
+html.light .bg-indigo-500\/20 * {
+  color: #4338CA !important;
+}
+
+html.light .bg-purple-500\/10,
+html.light .bg-purple-500\/15,
+html.light .bg-purple-500\/20 {
+  background-color: #FAF5FF !important;
+  border-color: #E9D5FF !important;
+  color: #6B21A8 !important;
+}
+html.light .bg-purple-500\/10 *,
+html.light .bg-purple-500\/15 *,
+html.light .bg-purple-500\/20 * {
+  color: #6B21A8 !important;
+}
+
+/* 8. Text Color Accents */
+html.light .text-blue-400,
+html.light .text-blue-300 {
+  color: #2563EB !important;
+}
+
+html.light .text-emerald-400,
+html.light .text-emerald-300 {
+  color: #059669 !important;
+}
+
+html.light .text-amber-400,
+html.light .text-amber-300 {
+  color: #D97706 !important;
+}
+
+html.light .text-rose-400,
+html.light .text-rose-300,
+html.light .text-red-400,
+html.light .text-red-300 {
+  color: #DC2626 !important;
+}
+
+html.light .text-cyan-400,
+html.light .text-cyan-300 {
+  color: #0891B2 !important;
+}
+
+html.light .text-indigo-400,
+html.light .text-indigo-300 {
+  color: #4F46E5 !important;
+}
+
+html.light .text-purple-400,
+html.light .text-purple-300 {
+  color: #7C3AED !important;
+}
+
+/* 9. Interactive & Hover States */
+html.light .hover\:bg-slate-800\/20:hover,
+html.light .hover\:bg-slate-800\/30:hover,
+html.light .hover\:bg-slate-800\/50:hover,
+html.light .hover\:bg-slate-800:hover {
+  background-color: #F1F5F9 !important;
+}
+
+/* Action Icon Buttons (Edit, Delete, Close X) */
+html.light button.text-slate-400:hover,
+html.light button.text-slate-500:hover {
+  background-color: #E2E8F0 !important;
+  color: #0F172A !important;
+}
+
+/* 10. Inputs, Selects, and Textareas */
+html.light input,
+html.light select,
+html.light textarea {
+  background-color: #F8FAFC !important;
+  border-color: #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+html.light select option {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+}
+
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: #94A3B8 !important;
+}
+
+/* 11. Tables in Light Mode */
+html.light table th {
+  background-color: #F8FAFC !important;
+  color: #475569 !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+}
+
+html.light table td {
+  border-color: #F1F5F9 !important;
+}
+
+/* 12. Modals Backdrop Overlay */
+html.light .bg-black\/75,
+html.light .bg-black\/80,
+html.light .bg-black\/70,
+html.light .bg-black\/85 {
+  background-color: rgba(15, 23, 42, 0.6) !important;
+}
