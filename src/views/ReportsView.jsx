@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
+import { API_BASE } from '../utils/api';
 import { 
   FileSpreadsheet, Download, FileText, Calendar, CheckCircle2, 
   Database, Table, Printer, RefreshCw, Search, Filter, 
@@ -61,7 +62,7 @@ export const ReportsView = () => {
       const qs = params.toString();
 
       // 1. Fetch Product Sales & Performance Report
-      const prodUrl = `http://localhost:8080/api/reports/products${qs ? `?${qs}` : ''}`;
+      const prodUrl = `${API_BASE}/reports/products${qs ? `?${qs}` : ''}`;
       const prodRes = await fetch(prodUrl);
       if (prodRes.ok) {
         const json = await prodRes.json();
@@ -69,7 +70,7 @@ export const ReportsView = () => {
       }
 
       // 2. Fetch Separate Stock Additions / Inward Records
-      const addUrl = `http://localhost:8080/api/reports/stock-additions${qs ? `?${qs}` : ''}`;
+      const addUrl = `${API_BASE}/reports/stock-additions${qs ? `?${qs}` : ''}`;
       const addRes = await fetch(addUrl);
       if (addRes.ok) {
         const addJson = await addRes.json();

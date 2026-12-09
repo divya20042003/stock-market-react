@@ -1,6 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-
-const API_BASE = 'http://localhost:8080/api';
+import { API_BASE } from '../utils/api';
 
 export const fetchDashboardData = createAsyncThunk(
   'dashboard/fetchData',
