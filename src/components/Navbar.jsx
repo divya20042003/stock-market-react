@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { setSearchQuery, setTimePeriod, toggleSidebar, toggleTheme } from '../store/dashboardSlice';
+import { setSearchQuery, setTimePeriod, toggleSidebar, toggleTheme, setActiveTab } from '../store/dashboardSlice';
 import { 
   TrendingUp, 
   Search, 
@@ -15,7 +15,8 @@ import {
   Menu,
   Sun,
   Moon,
-  LogOut
+  LogOut,
+  KeyRound
 } from 'lucide-react';
 
 export const Navbar = ({ onLogout, adminUser = 'Admin' }) => {
@@ -270,6 +271,15 @@ export const Navbar = ({ onLogout, adminUser = 'Admin' }) => {
             <div className="text-xs font-semibold text-white leading-tight capitalize">{adminUser}</div>
             <div className="text-[10px] text-slate-400">Super Admin</div>
           </div>
+          <button
+            type="button"
+            onClick={() => dispatch(setActiveTab('Settings'))}
+            title="Change Admin Password"
+            className="ml-1 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 border border-transparent hover:border-amber-500/20 transition-all flex items-center gap-1.5 text-xs font-medium cursor-pointer"
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">Password</span>
+          </button>
           {onLogout && (
             <button
               type="button"
