@@ -191,9 +191,22 @@ export const SalesView = () => {
                       {txn.time}
                     </td>
                     <td className="py-3 px-3 text-center whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                        {txn.status || 'Completed'}
-                      </span>
+                      {(() => {
+                        const st = txn.status || 'Completed';
+                        const isPartial = st.toLowerCase().includes('partial');
+                        const isUnpaid = st.toLowerCase().includes('unpaid');
+                        return (
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                            isUnpaid
+                              ? 'bg-rose-500/20 text-rose-400 border-rose-500/30'
+                              : isPartial
+                              ? 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+                              : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                          }`}>
+                            {st}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-3 pl-3 text-center whitespace-nowrap">
                       <button

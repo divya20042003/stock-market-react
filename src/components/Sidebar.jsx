@@ -30,7 +30,6 @@ export const Sidebar = ({ isMobile = false, onClose }) => {
     { name: 'Sales', icon: BarChart3 },
     { name: 'Orders', icon: ShoppingBag },
     { name: 'Reports', icon: FileSpreadsheet },
-    { name: 'AI Insights', icon: Zap },
     { name: 'Database Tables', icon: Database },
     { name: 'Settings', icon: Settings },
   ];

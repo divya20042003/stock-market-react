@@ -3,12 +3,16 @@ import { useDispatch, useSelector } from 'react-redux';
 import { 
   ShoppingBag, Truck, Clock, CheckCircle2, Plus, X, Package, User, 
   MapPin, Trash2, Edit2, CreditCard, DollarSign, Calendar, AlertCircle, Eye, Check,
-  AlertTriangle, Lock, FileText, Receipt
+  AlertTriangle, Lock, FileText, Receipt, Percent, Calculator, Tag,
+  ArrowUpDown, ArrowUp, ArrowDown
 } from 'lucide-react';
 import { 
+  fetchDashboardData,
   createCustomerOrderToDb, updateOrderInDb, deleteOrderFromDb, 
-  clearAllOrdersFromDb, fetchCustomerHistory, recordOrderPaymentInDb 
+  clearAllOrdersFromDb, fetchCustomerHistory, recordOrderPaymentInDb,
+  deleteOrderPaymentFromDb
 } from '../store/dashboardSlice';
+import { getLocalDateString } from '../utils/dateUtils';
 
 export const OrdersView = () => {
   const dispatch = useDispatch();
@@ -16,7 +20,13 @@ export const OrdersView = () => {
   const orders = useSelector((state) => state.dashboard.orders) || [];
   const allProducts = useSelector((state) => state.dashboard.allProducts) || [];
 
+  // Always refresh orders and metrics when Orders page is mounted
+  React.useEffect(() => {
+    dispatch(fetchDashboardData());
+  }, [dispatch]);
+
   const [statusFilter, setStatusFilter] = useState('All');
+  const [timestampSort, setTimestampSort] = useState('desc'); // 'desc' (Newest first) | 'asc' (Oldest first)
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Form state for creating customer order
@@ -31,6 +41,8 @@ export const OrdersView = () => {
   const [isWithoutBill, setIsWithoutBill] = useState(false);
   const [billCustomNote, setBillCustomNote] = useState(''); // starts empty, user types vera enna ennalum
   const [paidAmountInput, setPaidAmountInput] = useState('');
+  const [unitPriceInput, setUnitPriceInput] = useState('');
+  const [gstRateInput, setGstRateInput] = useState('0');
   const [createPaymentMethod, setCreatePaymentMethod] = useState('Cash');
   const [createPaymentNote, setCreatePaymentNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -70,7 +82,7 @@ export const OrdersView = () => {
   const [paymentForm, setPaymentForm] = useState({
     orderId: '',
     customerName: '',
-    paymentDate: new Date().toISOString().split('T')[0],
+    paymentDate: getLocalDateString(new Date()),
     amount: '',
     paymentMethod: 'Cash',
     note: ''
@@ -87,6 +99,16 @@ export const OrdersView = () => {
     attempted: 0,
     onAutoFix: null
   });
+
+  // Delete Payment Receipt Confirmation Modal State (with Restock Checkbox)
+  const [deletePaymentTarget, setDeletePaymentTarget] = useState(null);
+  const [deletePaymentRestock, setDeletePaymentRestock] = useState(false);
+  const [isDeletingPayment, setIsDeletingPayment] = useState(false);
+
+  // Delete Order Confirmation Modal State (with Restock Checkbox)
+  const [deleteOrderTarget, setDeleteOrderTarget] = useState(null);
+  const [deleteOrderRestock, setDeleteOrderRestock] = useState(false);
+  const [isDeletingOrder, setIsDeletingOrder] = useState(false);
 
   // Extract unique existing customers from orders for instant auto-populate
   const existingCustomers = React.useMemo(() => {
@@ -128,7 +150,14 @@ export const OrdersView = () => {
         });
       }
       setSizeQuantities(initSizes);
-      setPaidAmountInput(String(first.price || 0));
+      const defaultPrice = first.price || 0;
+      setUnitPriceInput(String(defaultPrice));
+      setGstRateInput('0');
+      setPaidAmountInput('');
+    } else {
+      setUnitPriceInput('0');
+      setGstRateInput('0');
+      setPaidAmountInput('');
     }
     setQuantity(1);
     if (existingCustomers.length > 0) {
@@ -157,12 +186,26 @@ export const OrdersView = () => {
     ? Object.values(sizeQuantities).reduce((sum, q) => sum + (parseInt(q) || 0), 0)
     : (parseInt(quantity) || 0);
 
-  const orderTotal = (selectedProduct ? selectedProduct.price : 0) * totalUnits;
+  const effectiveUnitPrice = unitPriceInput !== '' && !isNaN(parseFloat(unitPriceInput))
+    ? Math.max(0, parseFloat(unitPriceInput))
+    : (selectedProduct ? selectedProduct.price : 0);
+
+  const effectiveGstRate = gstRateInput !== '' && !isNaN(parseFloat(gstRateInput))
+    ? Math.max(0, parseFloat(gstRateInput))
+    : 0;
+
+  const baseTotal = effectiveUnitPrice * totalUnits;
+  const gstAmount = Math.round((baseTotal * (effectiveGstRate / 100)) * 100) / 100;
+  const orderTotal = Math.round((baseTotal + gstAmount) * 100) / 100;
 
   const handleProductChange = (e) => {
     const pId = e.target.value;
     setSelectedProductId(pId);
     const prod = allProducts.find(p => p.id === pId);
+    const prodPrice = prod ? prod.price : 0;
+    setUnitPriceInput(String(prodPrice));
+    const curGst = parseFloat(gstRateInput) || 0;
+
     if (prod && prod.sizes && prod.sizes.length > 0) {
       setSelectedSize(prod.sizes[0].size || prod.sizes[0].name);
       const initSizes = {};
@@ -171,22 +214,41 @@ export const OrdersView = () => {
         initSizes[sz] = 0;
       });
       setSizeQuantities(initSizes);
-      setPaidAmountInput('0');
+      setPaidAmountInput('');
     } else {
       setSelectedSize('');
       setSizeQuantities({});
-      if (prod) {
-        setPaidAmountInput(String(prod.price * (parseInt(quantity) || 1)));
-      }
+      const q = parseInt(quantity) || 1;
+      const bTot = prodPrice * q;
+      const gTot = bTot * (curGst / 100);
+      setPaidAmountInput(String(Math.round((bTot + gTot) * 100) / 100));
     }
+  };
+
+  const handleUnitPriceChange = (val) => {
+    setUnitPriceInput(val);
+    const numPrice = parseFloat(val) || 0;
+    const bTot = numPrice * totalUnits;
+    const gTot = bTot * (effectiveGstRate / 100);
+    const tot = Math.round((bTot + gTot) * 100) / 100;
+    setPaidAmountInput(String(tot));
+  };
+
+  const handleGstRateChange = (val) => {
+    setGstRateInput(val);
+    const numGst = parseFloat(val) || 0;
+    const gTot = baseTotal * (numGst / 100);
+    const tot = Math.round((baseTotal + gTot) * 100) / 100;
+    setPaidAmountInput(String(tot));
   };
 
   const handleQuantityChange = (val) => {
     setQuantity(val);
     const num = parseInt(val) || 0;
-    if (selectedProduct) {
-      setPaidAmountInput(String(selectedProduct.price * num));
-    }
+    const bTot = effectiveUnitPrice * num;
+    const gTot = bTot * (effectiveGstRate / 100);
+    const tot = Math.round((bTot + gTot) * 100) / 100;
+    setPaidAmountInput(String(tot));
   };
 
   const handleSizeQtyChange = (sizeName, val) => {
@@ -194,9 +256,10 @@ export const OrdersView = () => {
     const updated = { ...sizeQuantities, [sizeName]: num };
     setSizeQuantities(updated);
     const newTotal = Object.values(updated).reduce((sum, q) => sum + (parseInt(q) || 0), 0);
-    if (selectedProduct) {
-      setPaidAmountInput(String(selectedProduct.price * newTotal));
-    }
+    const bTot = effectiveUnitPrice * newTotal;
+    const gTot = bTot * (effectiveGstRate / 100);
+    const tot = Math.round((bTot + gTot) * 100) / 100;
+    setPaidAmountInput(String(tot));
   };
 
   const handleApplyAllSizes = (qtyToSet) => {
@@ -210,9 +273,10 @@ export const OrdersView = () => {
     });
     setSizeQuantities(updated);
     const newTotal = Object.values(updated).reduce((sum, q) => sum + (parseInt(q) || 0), 0);
-    if (selectedProduct) {
-      setPaidAmountInput(String(selectedProduct.price * newTotal));
-    }
+    const bTot = effectiveUnitPrice * newTotal;
+    const gTot = bTot * (effectiveGstRate / 100);
+    const tot = Math.round((bTot + gTot) * 100) / 100;
+    setPaidAmountInput(String(tot));
   };
 
   const handleSubmitOrder = async (e) => {
@@ -257,8 +321,18 @@ export const OrdersView = () => {
       return;
     }
 
-    const paidVal = paidAmountInput !== '' ? parseFloat(paidAmountInput) : orderTotal;
-    if (!isNaN(paidVal) && paidVal > orderTotal) {
+    if (paidAmountInput === '' || paidAmountInput === null || paidAmountInput === undefined || String(paidAmountInput).trim() === '') {
+      setErrorMsg('Customer Paid Amount is mandatory! Please enter the paid amount (or enter 0 for unpaid/credit order).');
+      return;
+    }
+
+    const paidVal = parseFloat(paidAmountInput);
+    if (isNaN(paidVal) || paidVal < 0) {
+      setErrorMsg('Customer Paid Amount must be a valid number (0 or greater).');
+      return;
+    }
+
+    if (paidVal > orderTotal) {
       setAlertPopup({
         isOpen: true,
         title: 'Payment Amount Exceeds Total Bill!',
@@ -288,6 +362,7 @@ export const OrdersView = () => {
             .map(([sz, q]) => ({ size: sz, quantity: parseInt(q) || 0 }))
         : (selectedSize ? [{ size: selectedSize, quantity: parseInt(quantity) || 1 }] : []);
 
+      const effectivePaidVal = isNaN(paidVal) ? orderTotal : paidVal;
       await dispatch(createCustomerOrderToDb({
         productId: selectedProductId,
         customerName: customerName.trim(),
@@ -296,10 +371,13 @@ export const OrdersView = () => {
         sizes: sizesArray,
         address: address.trim() || 'Chennai, TN',
         status: orderStatus,
-        paidAmount: isNaN(paidVal) ? orderTotal : paidVal,
+        paidAmount: effectivePaidVal,
         billingType: computedBillingType,
-        paymentMethod: createPaymentMethod,
-        paymentNote: createPaymentNote.trim()
+        paymentMethod: effectivePaidVal > 0 ? createPaymentMethod : '-',
+        paymentNote: effectivePaidVal > 0 ? createPaymentNote.trim() : '',
+        unitPrice: effectiveUnitPrice,
+        gstRate: effectiveGstRate,
+        totalAmount: orderTotal
       })).unwrap();
 
       setIsModalOpen(false);
@@ -310,13 +388,28 @@ export const OrdersView = () => {
     }
   };
 
-  const handleDeleteOrder = async (orderId) => {
-    if (window.confirm(`Delete order ${orderId}? This record will be permanently removed from database.`)) {
-      try {
-        await dispatch(deleteOrderFromDb(orderId)).unwrap();
-      } catch (err) {
-        alert('Failed to delete order: ' + (err.message || err));
+  // Open Delete Order Confirmation Modal
+  const handleOpenDeleteOrderModal = (ord) => {
+    setDeleteOrderTarget(ord);
+    setDeleteOrderRestock(false); // default unchecked: only amount/order deleted
+  };
+
+  // Confirm Delete Order (with optional restock)
+  const handleConfirmDeleteOrder = async () => {
+    if (!deleteOrderTarget) return;
+    try {
+      setIsDeletingOrder(true);
+      const orderId = deleteOrderTarget.id || deleteOrderTarget;
+      await dispatch(deleteOrderFromDb({ orderId, restock: deleteOrderRestock })).unwrap();
+      setDeleteOrderTarget(null);
+      if (isCustomerModalOpen && selectedCustomerName) {
+        const res = await dispatch(fetchCustomerHistory(selectedCustomerName)).unwrap();
+        setCustomerLedger(res);
       }
+    } catch (err) {
+      alert('Failed to delete order: ' + (err.message || err));
+    } finally {
+      setIsDeletingOrder(false);
     }
   };
 
@@ -430,8 +523,8 @@ export const OrdersView = () => {
         status: editForm.status,
         address: editForm.address,
         billingType: computedBillingType,
-        paymentMethod: editForm.paymentMethod || 'Cash',
-        paymentNote: editForm.paymentNote || ''
+        paymentMethod: Number(editForm.paid || 0) > 0 ? (editForm.paymentMethod || 'Cash') : '-',
+        paymentNote: Number(editForm.paid || 0) > 0 ? (editForm.paymentNote || '') : ''
       })).unwrap();
 
       setIsEditModalOpen(false);
@@ -485,7 +578,7 @@ export const OrdersView = () => {
     const totalVal = Number(order.total || 0);
     const paidVal = Number(order.paid !== undefined ? order.paid : totalVal);
     const balVal = Number(order.balance !== undefined ? order.balance : Math.max(0, totalVal - paidVal));
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateString(new Date());
     setPaymentForm({
       orderId: order.id,
       customerName: order.customer || selectedCustomerName || '',
@@ -552,7 +645,7 @@ export const OrdersView = () => {
     const paidVal = Number(order.paid !== undefined ? order.paid : totalVal);
     const balVal = Number(order.balance !== undefined ? order.balance : Math.max(0, totalVal - paidVal));
     if (balVal <= 0) return;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateString(new Date());
     try {
       await dispatch(recordOrderPaymentInDb({
         orderId: order.id,
@@ -571,6 +664,63 @@ export const OrdersView = () => {
     }
   };
 
+  // Open Delete Payment Receipt Confirmation Modal
+  const handleOpenDeletePaymentModal = (pay) => {
+    if (!pay || !pay.id) {
+      alert('Payment ID is missing, unable to delete.');
+      return;
+    }
+    setDeletePaymentTarget(pay);
+    setDeletePaymentRestock(false); // default unchecked: only amount deleted
+  };
+
+  // Confirm delete payment (with optional restock)
+  const handleConfirmDeletePayment = async () => {
+    if (!deletePaymentTarget || !deletePaymentTarget.id) return;
+    try {
+      setIsDeletingPayment(true);
+      await dispatch(deleteOrderPaymentFromDb({
+        paymentId: deletePaymentTarget.id,
+        orderId: deletePaymentTarget.orderId,
+        restock: deletePaymentRestock
+      })).unwrap();
+
+      setDeletePaymentTarget(null);
+
+      // Refresh customer ledger if open
+      if (selectedCustomerName) {
+        const res = await dispatch(fetchCustomerHistory(selectedCustomerName)).unwrap();
+        setCustomerLedger(res);
+      }
+    } catch (err) {
+      alert('Failed to delete payment receipt: ' + (err.message || err));
+    } finally {
+      setIsDeletingPayment(false);
+    }
+  };
+
+  const isTodayOrder = (o) => {
+    const localTodayStr = getLocalDateString(new Date());
+
+    // If order has orderDate (YYYY-MM-DD), strictly match local today
+    if (o.orderDate) {
+      return o.orderDate === localTodayStr;
+    }
+    // If order has createdAt timestamp, check local date of createdAt
+    if (o.createdAt) {
+      const createdDateStr = getLocalDateString(new Date(o.createdAt));
+      return createdDateStr === localTodayStr;
+    }
+    // Fallback if date string explicitly says "Today"
+    if (o.date && typeof o.date === 'string' && o.date.trim().toLowerCase().startsWith('today')) {
+      return true;
+    }
+    return false;
+  };
+
+  const todayOrders = orders.filter(isTodayOrder);
+  const todayOrdersCount = todayOrders.length;
+  const totalOrdersCount = orders.length;
   const deliveredCount = orders.filter(o => o.status === 'Delivered').length;
   const shippedCount = orders.filter(o => o.status === 'Shipped').length;
   const processingCount = orders.filter(o => o.status !== 'Delivered' && o.status !== 'Shipped').length;
@@ -578,6 +728,8 @@ export const OrdersView = () => {
 
   const filteredOrders = statusFilter === 'All'
     ? orders
+    : statusFilter === 'Today'
+    ? todayOrders
     : statusFilter === 'Due'
     ? orders.filter(o => Number(o.balance || 0) > 0)
     : statusFilter === 'With Bill'
@@ -595,6 +747,60 @@ export const OrdersView = () => {
         return hasWithout && !hasWith;
       })
     : orders.filter(o => (o.status || '').toLowerCase() === statusFilter.toLowerCase());
+
+  const getOrderTime = (o) => {
+    if (!o) return 0;
+    // 1. Try createdAt timestamp (ISO or SQL format)
+    if (o.createdAt) {
+      const normalized = String(o.createdAt).trim().replace(' ', 'T');
+      const t = new Date(normalized).getTime();
+      if (!isNaN(t)) return t;
+    }
+    // 2. Try orderDate (YYYY-MM-DD)
+    if (o.orderDate) {
+      const t = new Date(o.orderDate).getTime();
+      if (!isNaN(t)) return t;
+    }
+    // 3. Try parsing display date string (e.g. "Today, 04:25 PM", "16 Oct 2026, 09:28 PM")
+    if (o.date) {
+      const dStr = String(o.date).trim();
+      const lower = dStr.toLowerCase();
+      if (lower.startsWith('today')) {
+        const parts = dStr.split(',');
+        const timePart = parts[1] ? parts[1].trim() : '';
+        const todayStr = getLocalDateString(new Date());
+        const t = new Date(`${todayStr} ${timePart}`).getTime();
+        if (!isNaN(t)) return t;
+        return new Date().getTime();
+      }
+      if (lower.startsWith('yesterday')) {
+        const yDate = new Date();
+        yDate.setDate(yDate.getDate() - 1);
+        const yStr = getLocalDateString(yDate);
+        const parts = dStr.split(',');
+        const timePart = parts[1] ? parts[1].trim() : '';
+        const t = new Date(`${yStr} ${timePart}`).getTime();
+        if (!isNaN(t)) return t;
+        return yDate.getTime();
+      }
+      const t = new Date(dStr).getTime();
+      if (!isNaN(t)) return t;
+    }
+    // 4. Fallback: extract numeric ID (e.g. ORD-1005 -> 1005)
+    const idNum = parseInt((o.id || '').replace(/\D/g, ''), 10);
+    return !isNaN(idNum) ? idNum : 0;
+  };
+
+  const sortedOrders = [...filteredOrders].sort((a, b) => {
+    const timeA = getOrderTime(a);
+    const timeB = getOrderTime(b);
+    if (timeA !== timeB) {
+      return timestampSort === 'asc' ? timeA - timeB : timeB - timeA;
+    }
+    return timestampSort === 'asc'
+      ? String(a.id || '').localeCompare(String(b.id || ''))
+      : String(b.id || '').localeCompare(String(a.id || ''));
+  });
 
   return (
     <div className="space-y-6">
@@ -633,26 +839,81 @@ export const OrdersView = () => {
       </div>
 
       {/* Orders & Payment Counters */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-[#10192E] border border-slate-800/80 rounded-xl p-4">
-          <div className="text-xs text-slate-400 font-medium">Total Orders Today</div>
-          <div className="text-2xl font-bold text-white mt-1">{orders.length}</div>
-          <div className="text-[11px] text-emerald-400 mt-1">Live customer dispatches</div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        {/* Card 1: Today's Orders (counts only orders of today's date) */}
+        <div 
+          onClick={() => setStatusFilter(statusFilter === 'Today' ? 'All' : 'Today')}
+          className={`bg-[#10192E] border rounded-xl p-4 transition-all cursor-pointer hover:border-blue-500/50 ${
+            statusFilter === 'Today' ? 'border-blue-500 ring-1 ring-blue-500/50 bg-blue-950/20' : 'border-slate-800/80'
+          }`}
+          title="Click to filter orders placed today"
+        >
+          <div className="text-xs text-slate-400 font-medium flex items-center justify-between">
+            <span>Today's Orders</span>
+            <Calendar className="w-3.5 h-3.5 text-blue-400" />
+          </div>
+          <div className="text-2xl font-bold text-blue-400 mt-1">{todayOrdersCount}</div>
+          <div className="text-[11px] text-emerald-400 mt-1">
+            {todayOrdersCount === 1 ? '1 live order today' : `${todayOrdersCount} live orders today`}
+          </div>
         </div>
 
-        <div className="bg-[#10192E] border border-slate-800/80 rounded-xl p-4">
-          <div className="text-xs text-slate-400 font-medium">Delivered Orders</div>
+        {/* Card 2: Total Orders (Overall all-time count) */}
+        <div 
+          onClick={() => setStatusFilter('All')}
+          className={`bg-[#10192E] border rounded-xl p-4 transition-all cursor-pointer hover:border-slate-700 ${
+            statusFilter === 'All' ? 'border-slate-700 bg-slate-900/40' : 'border-slate-800/80'
+          }`}
+          title="Click to view all orders"
+        >
+          <div className="text-xs text-slate-400 font-medium flex items-center justify-between">
+            <span>Total Orders</span>
+            <ShoppingBag className="w-3.5 h-3.5 text-slate-400" />
+          </div>
+          <div className="text-2xl font-bold text-white mt-1">{totalOrdersCount}</div>
+          <div className="text-[11px] text-slate-400 mt-1">Overall lifetime count</div>
+        </div>
+
+        {/* Card 3: Delivered Orders */}
+        <div 
+          onClick={() => setStatusFilter(statusFilter === 'Delivered' ? 'All' : 'Delivered')}
+          className={`bg-[#10192E] border rounded-xl p-4 transition-all cursor-pointer hover:border-emerald-500/50 ${
+            statusFilter === 'Delivered' ? 'border-emerald-500 ring-1 ring-emerald-500/50 bg-emerald-950/20' : 'border-slate-800/80'
+          }`}
+          title="Click to filter delivered orders"
+        >
+          <div className="text-xs text-slate-400 font-medium flex items-center justify-between">
+            <span>Delivered Orders</span>
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+          </div>
           <div className="text-2xl font-bold text-emerald-400 mt-1">{deliveredCount}</div>
           <div className="text-[11px] text-slate-500 mt-1">Confirmed handovers</div>
         </div>
 
-        <div className="bg-[#10192E] border border-slate-800/80 rounded-xl p-4">
-          <div className="text-xs text-slate-400 font-medium">In Transit / Processing</div>
-          <div className="text-2xl font-bold text-blue-400 mt-1">{shippedCount + processingCount}</div>
+        {/* Card 4: In Transit / Processing */}
+        <div 
+          onClick={() => setStatusFilter(statusFilter === 'Processing' ? 'All' : 'Processing')}
+          className={`bg-[#10192E] border rounded-xl p-4 transition-all cursor-pointer hover:border-amber-500/50 ${
+            statusFilter === 'Processing' || statusFilter === 'Shipped' ? 'border-amber-500 ring-1 ring-amber-500/50 bg-amber-950/20' : 'border-slate-800/80'
+          }`}
+          title="Click to filter in transit / processing orders"
+        >
+          <div className="text-xs text-slate-400 font-medium flex items-center justify-between">
+            <span>In Transit / Processing</span>
+            <Truck className="w-3.5 h-3.5 text-amber-400" />
+          </div>
+          <div className="text-2xl font-bold text-amber-400 mt-1">{shippedCount + processingCount}</div>
           <div className="text-[11px] text-slate-500 mt-1">{shippedCount} in transit • {processingCount} queue</div>
         </div>
 
-        <div className="bg-[#10192E] border border-amber-500/30 rounded-xl p-4">
+        {/* Card 5: Total Balance Due (Pending) */}
+        <div 
+          onClick={() => setStatusFilter(statusFilter === 'Due' ? 'All' : 'Due')}
+          className={`bg-[#10192E] border rounded-xl p-4 transition-all cursor-pointer hover:border-amber-500/60 ${
+            statusFilter === 'Due' ? 'border-amber-500 ring-1 ring-amber-500/50 bg-amber-950/20' : 'border-amber-500/30'
+          }`}
+          title="Click to filter pending balance orders"
+        >
           <div className="text-xs text-amber-400 font-medium flex items-center justify-between">
             <span>Total Balance Due (Pending)</span>
             <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
@@ -674,27 +935,65 @@ export const OrdersView = () => {
             <p className="text-[11px] text-slate-400 mt-0.5">Click any customer name to view their full date-wise purchase history.</p>
           </div>
 
-          {/* Status Filter Tabs */}
-          <div className="flex flex-wrap items-center bg-[#0B1120] p-0.5 rounded-lg border border-slate-800 gap-0.5">
-            {['All', 'Due', 'With Bill', 'Without Bill', 'Processing', 'Shipped', 'Delivered'].map((status) => (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {/* Timestamp Sort Filter Tabs */}
+            <div className="flex items-center bg-[#0B1120] p-0.5 rounded-lg border border-slate-800">
+              <span className="text-[11px] font-semibold text-slate-400 px-2 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-blue-400" />
+                <span>Timestamp:</span>
+              </span>
               <button
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
-                  statusFilter === status
+                type="button"
+                onClick={() => setTimestampSort('desc')}
+                title="Sort Newest Orders First (Descending)"
+                className={`flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                  timestampSort === 'desc'
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                {status === 'Due'
-                  ? '⚠️ Balance Due'
-                  : status === 'With Bill'
-                  ? '🧾 With Bill'
-                  : status === 'Without Bill'
-                  ? '📝 Without Bill'
-                  : status}
+                <ArrowDown className="w-3 h-3" />
+                <span>Newest (DESC)</span>
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setTimestampSort('asc')}
+                title="Sort Oldest Orders First (Ascending)"
+                className={`flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                  timestampSort === 'asc'
+                    ? 'bg-amber-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <ArrowUp className="w-3 h-3" />
+                <span>Oldest (ASC)</span>
+              </button>
+            </div>
+
+            {/* Status Filter Tabs */}
+            <div className="flex flex-wrap items-center bg-[#0B1120] p-0.5 rounded-lg border border-slate-800 gap-0.5">
+              {['All', 'Today', 'Due', 'With Bill', 'Without Bill', 'Processing', 'Shipped', 'Delivered'].map((status) => (
+                <button
+                  key={status}
+                  onClick={() => setStatusFilter(status)}
+                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                    statusFilter === status
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {status === 'Today'
+                    ? '📅 Today'
+                    : status === 'Due'
+                    ? '⚠️ Balance Due'
+                    : status === 'With Bill'
+                    ? '🧾 With Bill'
+                    : status === 'Without Bill'
+                    ? '📝 Without Bill'
+                    : status}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -713,13 +1012,37 @@ export const OrdersView = () => {
                 <th className="py-3 px-3.5 text-center whitespace-nowrap">Payment Mode</th>
                 <th className="py-3 px-3.5 whitespace-nowrap">Payment Notes</th>
                 <th className="py-3 px-3.5 whitespace-nowrap">Destination</th>
-                <th className="py-3 px-3.5 whitespace-nowrap">Timestamp</th>
+                <th 
+                  onClick={() => setTimestampSort(prev => prev === 'desc' ? 'asc' : 'desc')}
+                  className="py-3 px-3.5 whitespace-nowrap cursor-pointer select-none group hover:text-white transition-colors"
+                  title="Click to toggle sorting: Newest First (DESC) ⇄ Oldest First (ASC)"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span>Timestamp</span>
+                    <span className={`inline-flex items-center justify-center p-0.5 rounded transition-all ${
+                      timestampSort === 'desc'
+                        ? 'text-blue-300 bg-blue-500/20 border border-blue-500/40'
+                        : 'text-amber-300 bg-amber-500/20 border border-amber-500/40'
+                    }`}>
+                      {timestampSort === 'desc' ? (
+                        <ArrowDown className="w-3 h-3 text-blue-400" />
+                      ) : (
+                        <ArrowUp className="w-3 h-3 text-amber-400" />
+                      )}
+                    </span>
+                    <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
+                      timestampSort === 'desc' ? 'text-blue-400 bg-blue-500/10' : 'text-amber-400 bg-amber-500/10'
+                    }`}>
+                      {timestampSort.toUpperCase()}
+                    </span>
+                  </div>
+                </th>
                 <th className="py-3 px-3.5 text-center whitespace-nowrap">Fulfillment</th>
                 <th className="py-3 px-3.5 text-center whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/50">
-              {filteredOrders.length === 0 ? (
+              {sortedOrders.length === 0 ? (
                 <tr>
                   <td colSpan="14" className="py-14 text-center">
                     <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
@@ -742,7 +1065,7 @@ export const OrdersView = () => {
                   </td>
                 </tr>
               ) : (
-                filteredOrders.map((ord, idx) => {
+                sortedOrders.map((ord, idx) => {
                   const total = Number(ord.total || 0);
                   const paid = Number(ord.paid !== undefined ? ord.paid : total);
                   const balance = Number(ord.balance !== undefined ? ord.balance : Math.max(0, total - paid));
@@ -849,7 +1172,12 @@ export const OrdersView = () => {
                       {/* Payment Mode (Dedicated Column) */}
                       <td className="py-3 px-3.5 text-center whitespace-nowrap">
                         {(() => {
-                          const pm = ord.paymentMethod || (ord.payments && ord.payments[0]?.method) || 'Cash';
+                          const paidVal = Number(ord.paid || 0);
+                          const rawPm = ord.paymentMethod || (ord.payments && ord.payments[0]?.method) || '';
+                          if (paidVal <= 0 || !rawPm || rawPm === '-' || rawPm.toLowerCase() === 'none') {
+                            return <span className="text-slate-500 font-bold text-xs">-</span>;
+                          }
+                          const pm = rawPm;
                           const lower = pm.toLowerCase();
                           const isUpi = lower.includes('upi') || lower.includes('gpay') || lower.includes('phonepe');
                           const isCard = lower.includes('card');
@@ -878,8 +1206,9 @@ export const OrdersView = () => {
                       {/* Payment Notes (Dedicated Column) */}
                       <td className="py-3 px-3.5 whitespace-nowrap">
                         {(() => {
+                          const paidVal = Number(ord.paid || 0);
                           const note = (ord.paymentNote || '').trim();
-                          if (note) {
+                          if (paidVal > 0 && note && note !== '0') {
                             return (
                               <span 
                                 title={note}
@@ -893,8 +1222,8 @@ export const OrdersView = () => {
                           // Check if any installment note exists
                           const instNotes = (ord.payments || [])
                             .map(p => p.note)
-                            .filter(n => n && n.trim() && !n.toLowerCase().includes('advance payment') && !n.toLowerCase().includes('installment payment'));
-                          if (instNotes.length > 0) {
+                            .filter(n => n && n.trim() && n.trim() !== '0' && !n.toLowerCase().includes('advance payment') && !n.toLowerCase().includes('installment payment'));
+                          if (paidVal > 0 && instNotes.length > 0) {
                             return (
                               <span 
                                 title={instNotes.join(', ')}
@@ -946,7 +1275,7 @@ export const OrdersView = () => {
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
                           <button
-                            onClick={() => handleDeleteOrder(ord.id)}
+                            onClick={() => handleOpenDeleteOrderModal(ord)}
                             title="Delete order record from database"
                             className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition-all cursor-pointer"
                           >
@@ -1133,8 +1462,13 @@ export const OrdersView = () => {
                     <div className="flex items-center gap-2">
                       <span className="text-slate-400">Subtotal:</span>
                       <span className="font-bold text-emerald-400 text-sm">
-                        ₹{orderTotal.toLocaleString('en-IN')}
+                        ₹{orderTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
+                      {effectiveGstRate > 0 && (
+                        <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20 font-medium">
+                          +{effectiveGstRate}% GST
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1158,6 +1492,126 @@ export const OrdersView = () => {
                   />
                 </div>
               )}
+
+              {/* Subtotal, Rate per Piece & GST Calculation Panel */}
+              <div className="bg-[#0B1120] border border-blue-500/40 rounded-xl p-3.5 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Calculator className="w-4 h-4 text-emerald-400" />
+                    <div>
+                      <label className="block text-white font-semibold text-xs flex items-center gap-1.5">
+                        <span>Rate &amp; GST Calculation (சப் டோட்டல் கணக்கீடு)</span>
+                      </label>
+                      <p className="text-[10px] text-slate-400">
+                        Enter Rate per piece &amp; GST % to calculate Subtotal
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-bold text-slate-300 bg-slate-800/80 px-2.5 py-0.5 rounded border border-slate-700">
+                    {totalUnits} {totalUnits === 1 ? 'pc' : 'pcs'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* 1. Rate per piece */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-slate-300 font-semibold text-[11px] flex items-center gap-1">
+                        <Tag className="w-3 h-3 text-blue-400" />
+                        <span>Rate per Piece (₹)</span>
+                      </label>
+                      <span className="text-[10px] text-slate-400">
+                        MRP: ₹{selectedProduct?.price || 0}
+                      </span>
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">₹</span>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        value={unitPriceInput}
+                        onChange={(e) => handleUnitPriceChange(e.target.value)}
+                        placeholder="Rate per piece"
+                        className="w-full bg-[#10192E] border border-slate-700 focus:border-blue-500 rounded-lg pl-7 pr-3 py-2 text-xs font-bold text-white outline-none"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* 2. GST percentage */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-slate-300 font-semibold text-[11px] flex items-center gap-1">
+                        <Percent className="w-3 h-3 text-emerald-400" />
+                        <span>GST Percentage (%)</span>
+                      </label>
+                      {effectiveGstRate > 0 && (
+                        <span className="text-[10px] text-emerald-400 font-semibold">
+                          +₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        max="100"
+                        value={gstRateInput}
+                        onChange={(e) => handleGstRateChange(e.target.value)}
+                        placeholder="0"
+                        className="w-full bg-[#10192E] border border-slate-700 focus:border-emerald-500 rounded-lg pl-3 pr-7 py-2 text-xs font-bold text-white outline-none"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">%</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick GST % Presets */}
+                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  <span className="text-[10px] text-slate-400 font-medium">Quick GST %:</span>
+                  {[0, 5, 12, 18, 28].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => handleGstRateChange(String(pct))}
+                      className={`px-2.5 py-0.5 rounded text-[11px] font-bold border transition-all cursor-pointer ${
+                        parseFloat(gstRateInput) === pct
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500 font-extrabold shadow-sm'
+                          : 'bg-slate-900/90 hover:bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+                      }`}
+                    >
+                      {pct === 0 ? '0% (No GST)' : `${pct}%`}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Live Breakdown and Subtotal Highlight Card */}
+                <div className="bg-[#10192E] rounded-xl p-3 border border-slate-800/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="space-y-1">
+                    <div className="text-[11px] text-slate-300 flex items-center gap-1.5">
+                      <span className="text-slate-400">Base Amount:</span>
+                      <span className="font-semibold text-white">
+                        {totalUnits} pcs × ₹{effectiveUnitPrice.toLocaleString('en-IN')} = ₹{baseTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 flex items-center gap-2">
+                      <span>GST ({effectiveGstRate}%):</span>
+                      <span className={effectiveGstRate > 0 ? "font-semibold text-emerald-400" : "text-slate-400"}>
+                        + ₹{gstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="text-left sm:text-right pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
+                    <span className="text-[10px] text-slate-400 block font-medium">Subtotal (சப் டோட்டல்):</span>
+                    <span className="font-black text-emerald-400 text-lg tracking-tight">
+                      ₹{orderTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                </div>
+              </div>
 
               {/* Customer Name with Auto-Populate & Suggestions */}
               <div>
@@ -1263,19 +1717,24 @@ export const OrdersView = () => {
                 />
               </div>
 
-              {/* Paid Amount Input */}
-              <div className="p-3 bg-[#0B1120] rounded-xl border border-slate-800 space-y-2">
+              {/* Paid Amount Input - Mandatory */}
+              <div className={`p-3 bg-[#0B1120] rounded-xl border space-y-2 transition-all ${
+                paidAmountInput === '' || paidAmountInput === null || paidAmountInput === undefined
+                  ? 'border-rose-500/50 bg-rose-500/5 ring-1 ring-rose-500/20'
+                  : 'border-slate-800'
+              }`}>
                 <div className="flex items-center justify-between">
-                  <label className="text-slate-300 font-semibold flex items-center gap-1.5">
+                  <label className="text-slate-300 font-semibold flex items-center gap-1.5 text-xs">
                     <CreditCard className="w-3.5 h-3.5 text-blue-400" />
-                    <span>Customer Paid Amount (₹):</span>
+                    <span>Customer Paid Amount (₹)</span>
+                    <span className="text-rose-400 font-bold text-[11px]">* (Mandatory)</span>
                   </label>
                   <button
                     type="button"
                     onClick={() => setPaidAmountInput(String(orderTotal))}
                     className="text-[10px] text-blue-400 hover:underline cursor-pointer"
                   >
-                    Set Full Paid (₹{orderTotal})
+                    Set Full Paid (₹{orderTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})
                   </button>
                 </div>
                 <input
@@ -1283,6 +1742,7 @@ export const OrdersView = () => {
                   step="any"
                   min="0"
                   max={orderTotal}
+                  required
                   value={paidAmountInput}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -1291,7 +1751,7 @@ export const OrdersView = () => {
                       setAlertPopup({
                         isOpen: true,
                         title: 'Payment Amount Exceeds Total Bill!',
-                        message: `Product Total Bill amount ₹${orderTotal.toLocaleString('en-IN')}. Neenga enter panna payment amount (₹${num.toLocaleString('en-IN')}) Total-ai vida athigamaaga irukku! Payment amount Total Bill-ku equal-aaga thaan irukkanum, athigamaaga irukka koodathu.`,
+                        message: `Product Total Bill amount ₹${orderTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Neenga enter panna payment amount (₹${num.toLocaleString('en-IN')}) Total-ai vida athigamaaga irukku! Payment amount Total Bill-ku equal-aaga thaan irukkanum, athigamaaga irukka koodathu.`,
                         maxAllowed: orderTotal,
                         attempted: num,
                         onAutoFix: () => setPaidAmountInput(String(orderTotal))
@@ -1301,26 +1761,38 @@ export const OrdersView = () => {
                     }
                     setPaidAmountInput(val);
                   }}
-                  placeholder={`e.g. 100 or ${orderTotal}`}
-                  className="w-full bg-[#10192E] border border-slate-700 rounded-lg px-3 py-2 text-white font-bold outline-none focus:border-emerald-500"
+                  placeholder={`e.g. 100 or 0`}
+                  className={`w-full bg-[#10192E] border rounded-lg px-3 py-2 text-white font-bold outline-none transition-all ${
+                    paidAmountInput === '' || paidAmountInput === null || paidAmountInput === undefined
+                      ? 'border-rose-500/60 focus:border-rose-500 ring-1 ring-rose-500/20'
+                      : 'border-slate-700 focus:border-emerald-500'
+                  }`}
                 />
+                {(paidAmountInput === '' || paidAmountInput === null || paidAmountInput === undefined) && (
+                  <p className="text-[11px] text-rose-400 font-medium flex items-center gap-1 pt-0.5">
+                    <AlertCircle className="w-3 h-3 shrink-0" />
+                    <span>Customer Paid Amount is mandatory! Full payment-ku 'Set Full Paid' click pannalaam, illai 0 enter pannalaam.</span>
+                  </p>
+                )}
 
                 {/* Calculation Summary */}
                 <div className="pt-2 border-t border-slate-800/80 grid grid-cols-3 text-center gap-2">
                   <div>
                     <div className="text-[10px] text-slate-400">Total Invoice</div>
-                    <div className="text-sm font-bold text-white mt-0.5">₹ {orderTotal.toLocaleString('en-IN')}</div>
+                    <div className="text-sm font-bold text-white mt-0.5">
+                      ₹ {orderTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
                   </div>
                   <div>
                     <div className="text-[10px] text-emerald-400">Customer Paid</div>
                     <div className="text-sm font-bold text-emerald-400 mt-0.5">
-                      ₹ {(parseFloat(paidAmountInput) || 0).toLocaleString('en-IN')}
+                      ₹ {(parseFloat(paidAmountInput) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
                   <div>
                     <div className="text-[10px] text-rose-400">Remaining Balance</div>
                     <div className="text-sm font-bold text-rose-400 mt-0.5">
-                      ₹ {Math.max(0, orderTotal - (parseFloat(paidAmountInput) || 0)).toLocaleString('en-IN')}
+                      ₹ {Math.max(0, orderTotal - (parseFloat(paidAmountInput) || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </div>
                   </div>
                 </div>
@@ -1332,10 +1804,18 @@ export const OrdersView = () => {
                       Payment Mode / Method
                     </label>
                     <select
-                      value={createPaymentMethod}
+                      value={(parseFloat(paidAmountInput) || 0) <= 0 ? '-' : createPaymentMethod}
                       onChange={(e) => setCreatePaymentMethod(e.target.value)}
-                      className="w-full bg-[#10192E] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-medium outline-none focus:border-emerald-500 text-xs cursor-pointer"
+                      disabled={(parseFloat(paidAmountInput) || 0) <= 0}
+                      className={`w-full bg-[#10192E] border rounded-lg px-2.5 py-1.5 font-medium outline-none text-xs ${
+                        (parseFloat(paidAmountInput) || 0) <= 0 
+                          ? 'border-slate-800 text-slate-500 cursor-not-allowed bg-slate-900/50' 
+                          : 'border-slate-700 text-white focus:border-emerald-500 cursor-pointer'
+                      }`}
                     >
+                      {(parseFloat(paidAmountInput) || 0) <= 0 && (
+                        <option value="-">🚫 - None (₹0 Paid / Unpaid) -</option>
+                      )}
                       <option value="Cash">💵 Cash</option>
                       <option value="UPI">📱 UPI / GPay / PhonePe</option>
                       <option value="Card">💳 Credit / Debit Card</option>
@@ -1350,10 +1830,15 @@ export const OrdersView = () => {
                     </label>
                     <input
                       type="text"
-                      value={createPaymentNote}
+                      disabled={(parseFloat(paidAmountInput) || 0) <= 0}
+                      value={(parseFloat(paidAmountInput) || 0) <= 0 ? '' : createPaymentNote}
                       onChange={(e) => setCreatePaymentNote(e.target.value)}
-                      placeholder="e.g. Advance cash, GPay Ref, etc."
-                      className="w-full bg-[#10192E] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-medium outline-none focus:border-emerald-500 text-xs placeholder:text-slate-500"
+                      placeholder={(parseFloat(paidAmountInput) || 0) <= 0 ? 'Not applicable for unpaid order' : 'e.g. Advance cash, GPay Ref, etc.'}
+                      className={`w-full bg-[#10192E] border rounded-lg px-2.5 py-1.5 font-medium outline-none text-xs ${
+                        (parseFloat(paidAmountInput) || 0) <= 0
+                          ? 'border-slate-800 text-slate-500 cursor-not-allowed bg-slate-900/50 placeholder:text-slate-600'
+                          : 'border-slate-700 text-white focus:border-emerald-500 placeholder:text-slate-500'
+                      }`}
                     />
                   </div>
                 </div>
@@ -1619,10 +2104,18 @@ export const OrdersView = () => {
                       Payment Mode
                     </label>
                     <select
-                      value={editForm.paymentMethod || 'Cash'}
+                      value={Number(editForm.paid || 0) <= 0 ? '-' : (editForm.paymentMethod || 'Cash')}
                       onChange={(e) => setEditForm({ ...editForm, paymentMethod: e.target.value })}
-                      className="w-full bg-[#10192E] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-medium outline-none focus:border-emerald-500 text-xs cursor-pointer"
+                      disabled={Number(editForm.paid || 0) <= 0}
+                      className={`w-full bg-[#10192E] border rounded-lg px-2.5 py-1.5 font-medium outline-none text-xs ${
+                        Number(editForm.paid || 0) <= 0
+                          ? 'border-slate-800 text-slate-500 cursor-not-allowed bg-slate-900/50'
+                          : 'border-slate-700 text-white focus:border-emerald-500 cursor-pointer'
+                      }`}
                     >
+                      {Number(editForm.paid || 0) <= 0 && (
+                        <option value="-">🚫 - None (₹0 Paid / Unpaid) -</option>
+                      )}
                       <option value="Cash">💵 Cash</option>
                       <option value="UPI">📱 UPI / GPay / PhonePe</option>
                       <option value="Card">💳 Credit / Debit Card</option>
@@ -1637,10 +2130,15 @@ export const OrdersView = () => {
                     </label>
                     <input
                       type="text"
-                      value={editForm.paymentNote || ''}
+                      disabled={Number(editForm.paid || 0) <= 0}
+                      value={Number(editForm.paid || 0) <= 0 ? '' : (editForm.paymentNote || '')}
                       onChange={(e) => setEditForm({ ...editForm, paymentNote: e.target.value })}
-                      placeholder="e.g. Full settlement, Ref #, etc."
-                      className="w-full bg-[#10192E] border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-medium outline-none focus:border-emerald-500 text-xs placeholder:text-slate-500"
+                      placeholder={Number(editForm.paid || 0) <= 0 ? 'Not applicable for unpaid order' : 'e.g. Full settlement, Ref #, etc.'}
+                      className={`w-full bg-[#10192E] border rounded-lg px-2.5 py-1.5 font-medium outline-none text-xs ${
+                        Number(editForm.paid || 0) <= 0
+                          ? 'border-slate-800 text-slate-500 cursor-not-allowed bg-slate-900/50 placeholder:text-slate-600'
+                          : 'border-slate-700 text-white focus:border-emerald-500 placeholder:text-slate-500'
+                      }`}
                     />
                   </div>
                 </div>
@@ -1974,6 +2472,19 @@ export const OrdersView = () => {
                                           >
                                             <Calendar className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
                                             <span>{p.date}: ₹{Number(p.amount).toLocaleString('en-IN')}</span>
+                                            {p.id && (
+                                              <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  handleOpenDeletePaymentModal(p);
+                                                }}
+                                                title={`Delete payment of ₹${p.amount} on ${p.date}`}
+                                                className="ml-1 p-0.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/20 rounded transition-colors cursor-pointer"
+                                              >
+                                                <Trash2 className="w-2.5 h-2.5" />
+                                              </button>
+                                            )}
                                           </span>
                                         ))}
                                       </div>
@@ -2033,6 +2544,14 @@ export const OrdersView = () => {
                                       >
                                         <Edit2 className="w-3 h-3" />
                                       </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleOpenDeleteOrderModal(ord)}
+                                        title="Delete this order"
+                                        className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3 h-3 text-rose-400" />
+                                      </button>
                                     </div>
                                   </td>
                                 </tr>
@@ -2089,10 +2608,21 @@ export const OrdersView = () => {
                                 </td>
                                 <td className="py-2.5 px-3 text-slate-300 font-medium min-w-[180px]">{pay.note || 'Installment Payment'}</td>
                                 <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center justify-center gap-1 w-max mx-auto whitespace-nowrap">
-                                    <CheckCircle2 className="w-2.5 h-2.5" />
-                                    <span>Cleared on Date</span>
-                                  </span>
+                                  <div className="flex items-center justify-center gap-2">
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center justify-center gap-1 w-max whitespace-nowrap">
+                                      <CheckCircle2 className="w-2.5 h-2.5" />
+                                      <span>Cleared on Date</span>
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenDeletePaymentModal(pay)}
+                                      title={`Delete payment receipt of ₹${Number(pay.amount || 0).toLocaleString('en-IN')} on ${pay.date}`}
+                                      className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 hover:text-rose-300 border border-rose-500/30 hover:border-rose-500/50 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap shadow-xs"
+                                    >
+                                      <Trash2 className="w-2.5 h-2.5 text-rose-400" />
+                                      <span>Delete</span>
+                                    </button>
+                                  </div>
                                 </td>
                               </tr>
                             ))}
@@ -2212,17 +2742,17 @@ export const OrdersView = () => {
                   <span className="text-[10px] text-slate-500">Quick Date:</span>
                   <button
                     type="button"
-                    onClick={() => setPaymentForm({ ...paymentForm, paymentDate: new Date().toISOString().split('T')[0] })}
+                    onClick={() => setPaymentForm({ ...paymentForm, paymentDate: getLocalDateString(new Date()) })}
                     className="px-2 py-0.5 rounded text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
                   >
-                    Today ({new Date().toISOString().split('T')[0]})
+                    Today ({getLocalDateString(new Date())})
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       const d = new Date();
                       d.setDate(d.getDate() + 1);
-                      setPaymentForm({ ...paymentForm, paymentDate: d.toISOString().split('T')[0] });
+                      setPaymentForm({ ...paymentForm, paymentDate: getLocalDateString(d) });
                     }}
                     className="px-2 py-0.5 rounded text-[10px] bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/30 cursor-pointer"
                   >
@@ -2233,7 +2763,7 @@ export const OrdersView = () => {
                     onClick={() => {
                       const d = new Date();
                       d.setDate(d.getDate() - 1);
-                      setPaymentForm({ ...paymentForm, paymentDate: d.toISOString().split('T')[0] });
+                      setPaymentForm({ ...paymentForm, paymentDate: getLocalDateString(d) });
                     }}
                     className="px-2 py-0.5 rounded text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer"
                   >
@@ -2438,6 +2968,208 @@ export const OrdersView = () => {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 5. Custom Delete Payment Receipt & Restock Modal */}
+      {deletePaymentTarget && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
+          <div className="bg-[#10192E] border border-rose-500/40 rounded-2xl w-full max-w-md p-5 shadow-2xl relative animate-in fade-in zoom-in duration-150">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-white text-sm">Delete Payment Receipt?</h3>
+                  <p className="text-[11px] text-slate-400">Order Ref: <span className="font-mono text-blue-400 font-semibold">{deletePaymentTarget.orderId}</span></p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeletePaymentTarget(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Payment Details Card */}
+            <div className="p-3 bg-[#0B1120] border border-slate-800 rounded-xl my-4 space-y-1.5 text-xs">
+              <div className="flex justify-between text-slate-400">
+                <span>Amount:</span>
+                <span className="text-emerald-400 font-extrabold text-sm">
+                  ₹ {Number(deletePaymentTarget.amount || 0).toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-400">
+                <span>Date:</span>
+                <span className="font-mono text-white font-medium">{deletePaymentTarget.date}</span>
+              </div>
+              <div className="flex justify-between text-slate-400">
+                <span>Payment Mode:</span>
+                <span className="text-slate-200">{deletePaymentTarget.method || 'Cash'}</span>
+              </div>
+              {deletePaymentTarget.note && (
+                <div className="flex justify-between text-slate-400 pt-1 border-t border-slate-800/80">
+                  <span>Note:</span>
+                  <span className="text-slate-300 italic truncate max-w-[200px]">{deletePaymentTarget.note}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Restock Checkbox */}
+            <label className="flex items-start gap-3 p-3.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/15 border border-blue-500/30 cursor-pointer transition-colors mb-3">
+              <input
+                type="checkbox"
+                checked={deletePaymentRestock}
+                onChange={(e) => setDeletePaymentRestock(e.target.checked)}
+                className="w-4 h-4 mt-0.5 rounded text-blue-500 focus:ring-0 focus:outline-none cursor-pointer accent-blue-500"
+              />
+              <div className="text-xs">
+                <span className="font-semibold text-white flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-blue-400" />
+                  Restock product quantity back to inventory
+                </span>
+                <span className="text-[11px] text-slate-300 block mt-1 leading-relaxed">
+                  {deletePaymentRestock ? (
+                    <span className="text-emerald-400 font-medium">✓ Restock ON: Order items will be added back to stock inventory and payment deleted.</span>
+                  ) : (
+                    <span className="text-slate-400">✗ Restock OFF: Only amount will be deleted and order balance restored. Stock will NOT change.</span>
+                  )}
+                </span>
+              </div>
+            </label>
+
+            {/* Note text */}
+            <div className="text-[11px] text-slate-400 mb-4 px-1">
+              This will remove the payment installment and restore the remaining balance for this order.
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setDeletePaymentTarget(null)}
+                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingPayment}
+                onClick={handleConfirmDeletePayment}
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-rose-600/30 transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeletingPayment ? 'Deleting...' : (deletePaymentRestock ? 'Delete & Restock' : 'Delete Payment')}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. Custom Delete Order & Restock Modal */}
+      {deleteOrderTarget && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-xs z-[60] flex items-center justify-center p-4">
+          <div className="bg-[#10192E] border border-rose-500/40 rounded-2xl w-full max-w-md p-5 shadow-2xl relative animate-in fade-in zoom-in duration-150">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-white text-sm">Delete Order?</h3>
+                  <p className="text-[11px] text-slate-400">Order ID: <span className="font-mono text-blue-400 font-semibold">{deleteOrderTarget.id}</span></p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteOrderTarget(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Order Details Card */}
+            <div className="p-3 bg-[#0B1120] border border-slate-800 rounded-xl my-4 space-y-1.5 text-xs">
+              <div className="flex justify-between text-slate-400">
+                <span>Customer:</span>
+                <span className="text-white font-medium">{deleteOrderTarget.customer || deleteOrderTarget.customerName || 'Customer'}</span>
+              </div>
+              <div className="flex justify-between text-slate-400">
+                <span>Items:</span>
+                <span className="text-slate-200 font-medium truncate max-w-[220px]" title={deleteOrderTarget.items || deleteOrderTarget.itemsSummary}>
+                  {deleteOrderTarget.items || deleteOrderTarget.itemsSummary}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-400">
+                <span>Total Bill:</span>
+                <span className="text-emerald-400 font-extrabold text-sm">
+                  ₹ {Number(deleteOrderTarget.total || deleteOrderTarget.totalAmount || 0).toLocaleString('en-IN')}
+                </span>
+              </div>
+              {Number(deleteOrderTarget.paid || deleteOrderTarget.paidAmount || 0) > 0 && (
+                <div className="flex justify-between text-slate-400">
+                  <span>Paid:</span>
+                  <span className="font-mono text-emerald-400">
+                    ₹ {Number(deleteOrderTarget.paid || deleteOrderTarget.paidAmount || 0).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Restock Checkbox */}
+            <label className="flex items-start gap-3 p-3.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/15 border border-blue-500/30 cursor-pointer transition-colors mb-3">
+              <input
+                type="checkbox"
+                checked={deleteOrderRestock}
+                onChange={(e) => setDeleteOrderRestock(e.target.checked)}
+                className="w-4 h-4 mt-0.5 rounded text-blue-500 focus:ring-0 focus:outline-none cursor-pointer accent-blue-500"
+              />
+              <div className="text-xs">
+                <span className="font-semibold text-white flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5 text-blue-400" />
+                  Restock products back to inventory
+                </span>
+                <span className="text-[11px] text-slate-300 block mt-1 leading-relaxed">
+                  {deleteOrderRestock ? (
+                    <span className="text-emerald-400 font-medium">✓ Restock ON: Order items will be added back to stock inventory and order deleted.</span>
+                  ) : (
+                    <span className="text-slate-400">✗ Restock OFF: Only order and amount will be deleted. Product stock will NOT change.</span>
+                  )}
+                </span>
+              </div>
+            </label>
+
+            {/* Note text */}
+            <div className="text-[11px] text-slate-400 mb-4 px-1">
+              Delete order {deleteOrderTarget.id}? This record and its payments will be permanently removed from database.
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setDeleteOrderTarget(null)}
+                className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingOrder}
+                onClick={handleConfirmDeleteOrder}
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-rose-600/30 transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeletingOrder ? 'Deleting...' : (deleteOrderRestock ? 'Delete & Restock' : 'Delete Order')}</span>
+              </button>
             </div>
           </div>
         </div>

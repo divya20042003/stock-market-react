@@ -36,7 +36,13 @@ export default function App() {
   useEffect(() => {
     // Fetch live dashboard metrics from Java REST API
     dispatch(fetchDashboardData());
-  }, [dispatch]);
+
+    // Auto-refresh periodically to keep dates, times, and order counts synchronized
+    const timer = setInterval(() => {
+      dispatch(fetchDashboardData());
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [dispatch, activeTab]);
 
   const renderCurrentView = () => {
     switch (activeTab) {
@@ -52,8 +58,7 @@ export default function App() {
         return <OrdersView />;
       case 'Reports':
         return <ReportsView />;
-      case 'AI Insights':
-        return <AiInsightsView />;
+
       case 'Database Tables':
         return <DatabaseTablesView />;
       case 'Settings':

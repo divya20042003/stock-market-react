@@ -25,7 +25,7 @@ import {
   Clock
 } from 'lucide-react';
 import { ProductIcon } from '../components/ProductIcon';
-import { ProductDetailsModal } from '../components/ProductDetailsModal';
+import { getLocalDateString, getLocalYesterdayString } from '../utils/dateUtils';
 
 export const ProductsView = () => {
   const dispatch = useDispatch();
@@ -37,9 +37,8 @@ export const ProductsView = () => {
   const [localSearch, setLocalSearch] = useState('');
 
   // Date filter state for products table
-  const now = new Date();
-  const todayYmd = now.toISOString().split('T')[0];
-  const yesterdayYmd = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+  const todayYmd = getLocalDateString(new Date());
+  const yesterdayYmd = getLocalYesterdayString();
   const [activeDateFilter, setActiveDateFilter] = useState(''); // '' = All Dates
 
   const handleSelectDateFilter = (dateStr) => {
@@ -204,6 +203,7 @@ export const ProductsView = () => {
                 <th className="pb-3 text-center">
                   {activeDateFilter ? 'Sold On This Date' : 'Sold Units'}
                 </th>
+                <th className="pb-3 text-right">Revenue On Date (Excl. GST)</th>
                 <th className="pb-3 text-center">Status</th>
                 <th className="pb-3 text-right">Trend</th>
                 <th className="pb-3 text-center">Quick Actions</th>
@@ -212,7 +212,7 @@ export const ProductsView = () => {
             <tbody className="divide-y divide-slate-800/50">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="py-16 text-center">
+                  <td colSpan="9" className="py-16 text-center">
                     <div className="flex flex-col items-center justify-center text-slate-400">
                       <div className="w-12 h-12 rounded-full bg-slate-800/60 border border-slate-700/60 flex items-center justify-center mb-3">
                         <AlertTriangle className="w-6 h-6 text-slate-500" />
@@ -319,6 +319,28 @@ export const ProductsView = () => {
                       </span>
                     </td>
                     <td 
+                      className="py-3 text-right font-medium cursor-pointer"
+                      onClick={() => dispatch(openProductDetailsModal(item))}
+                    >
+                      {(() => {
+                        const rev = activeDateFilter 
+                          ? (item.revenueOnDate || 0) 
+                          : (item.revenue || 0);
+                        const margin = item.profitMargin || 25;
+                        const profit = (rev * margin) / 100;
+                        return (
+                          <div>
+                            <div className="text-emerald-400 font-bold">
+                              ₹ {Number(rev).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </div>
+                            <div className="text-[10px] text-emerald-300/80 font-medium mt-0.5">
+                              Est. Profit: <span className="font-bold text-emerald-300">₹ {Number(profit).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </td>
+                    <td 
                       className="py-3 text-center"
                       onClick={() => dispatch(openProductDetailsModal(item))}
                     >
@@ -401,9 +423,6 @@ export const ProductsView = () => {
           </table>
         </div>
       </div>
-
-      {/* Product Details, Lifecycle Timeline & Size Management Modal */}
-      <ProductDetailsModal />
     </div>
   );
 };

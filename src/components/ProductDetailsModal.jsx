@@ -11,6 +11,7 @@ import {
   updateProductProfitMarginInDb,
   addStockToDb 
 } from '../store/dashboardSlice';
+import { getLocalDateString, getLocalYesterdayString } from '../utils/dateUtils';
 import { 
   X, 
   Calendar, 
@@ -46,12 +47,11 @@ export const ProductDetailsModal = () => {
   const categoriesList = useSelector((state) => state.dashboard.categoryPerformance) || [];
 
   // Compute dates: Today & Yesterday in YYYY-MM-DD
-  const now = new Date();
-  const todayYmd = now.toISOString().split('T')[0];
-  const yesterdayYmd = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+  const todayYmd = getLocalDateString(new Date());
+  const yesterdayYmd = getLocalYesterdayString();
 
-  // Active date filter state: defaults to todayYmd
-  const [selectedDate, setSelectedDate] = useState(todayYmd);
+  // Active date filter state: defaults to 'all' (All Dates)
+  const [selectedDate, setSelectedDate] = useState('all');
 
   // Sales input states
   const [saleQuantity, setSaleQuantity] = useState('1');
@@ -85,9 +85,47 @@ export const ProductDetailsModal = () => {
   const [isSubmittingAddStock, setIsSubmittingAddStock] = useState(false);
   const [addStockSuccessMsg, setAddStockSuccessMsg] = useState('');
 
-  // Synchronize when product changes
+  // Per-size Extra Stock inputs & dynamic extra size additions
+  const [extraStockSizesList, setExtraStockSizesList] = useState([]);
+  const [extraStockSizeQtys, setExtraStockSizeQtys] = useState({});
+  const [newExtraDetailSizeInput, setNewExtraDetailSizeInput] = useState('');
+
   useEffect(() => {
     if (product) {
+      const existingSizes = Array.isArray(product.sizes) && product.sizes.length > 0
+        ? product.sizes.map(s => s.name || s.size)
+        : ['30', '32', '34', '36', '38', '40'];
+      setExtraStockSizesList(existingSizes);
+      setExtraStockSizeQtys({});
+    }
+  }, [product?.id, showAddStockSection]);
+
+  const handleExtraStockSizeQtyChange = (sz, val) => {
+    const updated = { ...extraStockSizeQtys, [sz]: val };
+    setExtraStockSizeQtys(updated);
+    const sum = Object.values(updated).reduce((acc, q) => acc + (parseInt(q) || 0), 0);
+    if (sum > 0) {
+      setExtraStockQty(String(sum));
+      const breakdownStr = Object.entries(updated)
+        .filter(([_, q]) => (parseInt(q) || 0) > 0)
+        .map(([sName, q]) => `${sName}: ${q}`)
+        .join(', ');
+      setExtraStockSize(breakdownStr);
+    }
+  };
+
+  const handleAddExtraDetailSize = () => {
+    const trimmed = newExtraDetailSizeInput.trim().toUpperCase();
+    if (trimmed && !extraStockSizesList.includes(trimmed)) {
+      setExtraStockSizesList([...extraStockSizesList, trimmed]);
+      setNewExtraDetailSizeInput('');
+    }
+  };
+
+  // Synchronize when product changes: always open with 'all' (All Dates)
+  useEffect(() => {
+    if (product) {
+      setSelectedDate('all');
       const m = product.profitMargin || 25.0;
       const amt = product.estProfitAmount || ((product.price || 0) * (m / 100));
       setMarginInput(String(m));
@@ -119,6 +157,7 @@ export const ProductDetailsModal = () => {
   const soldPct = initialStock > 0 ? Math.round((todaySold / initialStock) * 100) : 0;
 
   // Format today's date
+  const now = new Date();
   const currentDateStr = now.toLocaleDateString('en-GB', { 
     day: '2-digit', 
     month: 'short', 
@@ -141,12 +180,12 @@ export const ProductDetailsModal = () => {
     : (historyData?.stockAsOfDate ?? currentStock);
 
   const dateUnitsSold = isAllTime 
-    ? todaySold 
+    ? (historyData?.soldOnDate ?? todaySold) 
     : (historyData?.soldOnDate ?? 0);
 
-  const dateRevenue = isAllTime 
-    ? revenue 
-    : (historyData?.revenueOnDate ?? 0);
+  const dateRevenue = (historyData?.revenueOnDate !== undefined && historyData?.revenueOnDate !== null)
+    ? historyData.revenueOnDate 
+    : revenue;
 
   const dateOpeningStock = isAllTime
     ? initialStock
@@ -275,6 +314,7 @@ export const ProductDetailsModal = () => {
       setAddStockSuccessMsg(`Successfully added +${qty} units! Recorded as a separate inward event.`);
       setTimeout(() => setAddStockSuccessMsg(''), 4000);
       setShowAddStockSection(false);
+      setExtraStockSizeQtys({});
 
       // Refresh product sales & stock history
       dispatch(fetchProductSalesHistory({ 
@@ -453,7 +493,7 @@ export const ProductDetailsModal = () => {
                 onClick={() => setSelectedDate('all')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   selectedDate === 'all'
-                    ? 'bg-indigo-600 text-white shadow-sm'
+                    ? 'bg-blue-600 text-white shadow-sm font-bold'
                     : 'bg-[#0B1120] text-slate-400 hover:text-white border border-slate-700'
                 }`}
               >
@@ -520,11 +560,14 @@ export const ProductDetailsModal = () => {
 
               {/* Revenue on this date */}
               <div className="bg-[#10192E] border border-emerald-500/30 p-3.5 rounded-xl">
-                <div className="text-[10px] font-semibold text-emerald-400 uppercase tracking-wider">
-                  Revenue On Date
+                <div className="text-[10px] font-semibold text-emerald-400 uppercase tracking-wider flex items-center justify-between">
+                  <span>{isAllTime ? 'Total Revenue (Excl. GST)' : 'Revenue On Date (Excl. GST)'}</span>
+                  <span className="text-[9px] bg-emerald-500/15 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-500/30 font-bold">
+                    Net (Without GST)
+                  </span>
                 </div>
                 <div className="text-xl font-extrabold text-emerald-400 mt-1">
-                  ₹ {Number(dateRevenue).toLocaleString('en-IN')}
+                  ₹ {Number(dateRevenue).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between border-t border-emerald-500/20 pt-1">
                   <span className="text-emerald-300/80">Est. Profit ({product.profitMargin || 25}%):</span>
@@ -737,21 +780,97 @@ export const ProductDetailsModal = () => {
               {/* Inline Form to Add Extra Stock */}
               {showAddStockSection && (
                 <form onSubmit={handleAddExtraStock} className="p-3.5 bg-[#131F37] border border-emerald-500/30 rounded-xl space-y-3 animate-in fade-in">
-                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>Record New Stock Inward Batch</span>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                      <span>Record New Stock Inward Batch</span>
+                    </div>
+                    <span className="text-[10px] text-emerald-400 font-semibold">
+                      Live Inward &amp; Size Inventory Update
+                    </span>
+                  </div>
+
+                  {/* Size-wise stock addition breakdown */}
+                  <div className="bg-[#0B1120] border border-emerald-500/20 rounded-xl p-3 space-y-2.5">
+                    <div className="flex items-center justify-between flex-wrap gap-1">
+                      <div className="flex items-center gap-1.5 text-emerald-400 font-semibold text-xs">
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>Enter Extra Stock per Size</span>
+                      </div>
+                      <span className="text-[10px] text-emerald-400 font-semibold">
+                        Auto-calculates Units to Add
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      Intha intha size-ku evalo extra units inward aagutho enter pannunga. Units to Add auto-sum aagum:
+                    </div>
+
+                    {/* Size list inputs */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                      {extraStockSizesList.map((sz) => {
+                        const existingSizeObj = sizes.find(s => (s.name || s.size) === sz);
+                        const curStock = existingSizeObj ? existingSizeObj.stock : 0;
+                        return (
+                          <div key={sz} className="bg-[#10192E] border border-slate-700 rounded-lg p-2 focus-within:border-emerald-500 transition-colors">
+                            <div className="flex items-center justify-between text-[11px] font-mono">
+                              <span className="font-bold text-white">Size {sz}</span>
+                              <span className="text-[10px] text-slate-400">Stock: {curStock}</span>
+                            </div>
+                            <div className="flex items-center gap-1 mt-1.5 pt-1.5 border-t border-slate-800">
+                              <span className="text-xs text-emerald-400 font-bold">+</span>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={extraStockSizeQtys[sz] !== undefined ? extraStockSizeQtys[sz] : ''}
+                                onChange={(e) => handleExtraStockSizeQtyChange(sz, e.target.value)}
+                                className="w-full bg-[#0B1120] border border-slate-700/80 rounded px-2 py-0.5 text-xs text-white font-bold text-center outline-none focus:border-emerald-400"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Add Extra Size Variant on the fly */}
+                    <div className="flex items-center gap-2 pt-1 border-t border-slate-800/80">
+                      <input
+                        type="text"
+                        placeholder="+ Add Extra Size variant (e.g. 42, 44, XXL)"
+                        value={newExtraDetailSizeInput}
+                        onChange={(e) => setNewExtraDetailSizeInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddExtraDetailSize();
+                          }
+                        }}
+                        className="flex-1 bg-[#10192E] border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] text-white placeholder-slate-500 outline-none focus:border-emerald-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddExtraDetailSize}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 text-[11px] font-semibold transition-all cursor-pointer flex items-center gap-1"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Add Size</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[10px] text-slate-300 font-semibold mb-1">Units to Add</label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[10px] text-slate-300 font-semibold">Units to Add</label>
+                        <span className="text-[10px] text-emerald-400 font-medium">Auto-summed</span>
+                      </div>
                       <input
                         type="number"
                         min="1"
                         required
                         value={extraStockQty}
                         onChange={(e) => setExtraStockQty(e.target.value)}
-                        className="w-full bg-[#0B1120] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#0B1120] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-emerald-500"
                         placeholder="e.g. 30"
                       />
                     </div>
@@ -768,13 +887,13 @@ export const ProductDetailsModal = () => {
                     </div>
 
                     <div>
-                      <label className="block text-[10px] text-slate-300 font-semibold mb-1">Size Breakdown</label>
+                      <label className="block text-[10px] text-slate-300 font-semibold mb-1">Size Breakdown (Audited)</label>
                       <input
                         type="text"
                         value={extraStockSize}
                         onChange={(e) => setExtraStockSize(e.target.value)}
                         placeholder="e.g. All Sizes or 34: 10, 36: 20"
-                        className="w-full bg-[#0B1120] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+                        className="w-full bg-[#0B1120] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono"
                       />
                     </div>
                   </div>

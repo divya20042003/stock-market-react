@@ -313,7 +313,7 @@ export const updateProductCategoryInDb = createAsyncThunk(
 
 export const createCustomerOrderToDb = createAsyncThunk(
   'dashboard/createCustomerOrderToDb',
-  async ({ productId, customerName, quantity, size, sizes, address, status, paidAmount, billingType, paymentMethod, paymentNote }, { dispatch }) => {
+  async ({ productId, customerName, quantity, size, sizes, address, status, paidAmount, billingType, paymentMethod, paymentNote, unitPrice, gstRate, totalAmount }, { dispatch }) => {
     try {
       const res = await fetch(`${API_BASE}/orders`, {
         method: 'POST',
@@ -329,7 +329,10 @@ export const createCustomerOrderToDb = createAsyncThunk(
           paidAmount,
           billingType: billingType || 'With Bill',
           paymentMethod: paymentMethod || 'Cash',
-          paymentNote: paymentNote || ''
+          paymentNote: paymentNote || '',
+          unitPrice,
+          gstRate,
+          totalAmount
         }),
       });
       if (!res.ok) {
@@ -337,7 +340,7 @@ export const createCustomerOrderToDb = createAsyncThunk(
         throw new Error(err.message || 'Failed to create order');
       }
       dispatch(fetchDashboardData());
-      return { productId, customerName, quantity, size, sizes, address, status, paidAmount, billingType, paymentMethod, paymentNote };
+      return { productId, customerName, quantity, size, sizes, address, status, paidAmount, billingType, paymentMethod, paymentNote, unitPrice, gstRate, totalAmount };
     } catch (e) {
       console.error('Failed to create customer order:', e);
       throw e;
@@ -416,6 +419,26 @@ export const recordOrderPaymentInDb = createAsyncThunk(
   }
 );
 
+export const deleteOrderPaymentFromDb = createAsyncThunk(
+  'dashboard/deleteOrderPaymentFromDb',
+  async ({ paymentId, orderId, restock = false }, { dispatch }) => {
+    try {
+      const res = await fetch(`${API_BASE}/orders/payment?id=${encodeURIComponent(paymentId)}&restock=${restock ? 'true' : 'false'}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Failed to delete payment installment');
+      }
+      dispatch(fetchDashboardData());
+      return { paymentId, orderId, restock };
+    } catch (e) {
+      console.error('Failed to delete payment installment:', e);
+      throw e;
+    }
+  }
+);
+
 export const updateProductProfitMarginInDb = createAsyncThunk(
   'dashboard/updateProductProfitMarginInDb',
   async ({ productId, profitMargin, estProfitAmount, costPrice }, { dispatch }) => {
@@ -440,16 +463,18 @@ export const updateProductProfitMarginInDb = createAsyncThunk(
 
 export const deleteOrderFromDb = createAsyncThunk(
   'dashboard/deleteOrderFromDb',
-  async (orderId, { dispatch }) => {
+  async (arg, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/orders?id=${encodeURIComponent(orderId)}`, {
+      const orderId = typeof arg === 'string' ? arg : arg.orderId;
+      const restock = typeof arg === 'object' && arg.restock ? true : false;
+      const res = await fetch(`${API_BASE}/orders?id=${encodeURIComponent(orderId)}&restock=${restock ? 'true' : 'false'}`, {
         method: 'DELETE',
       });
       if (!res.ok) {
         throw new Error('Failed to delete order');
       }
       dispatch(fetchDashboardData());
-      return orderId;
+      return { orderId, restock };
     } catch (e) {
       console.error('Failed to delete order:', e);
       throw e;
@@ -538,9 +563,11 @@ const initialState = {
     todayOrders: 0,
     todayOrdersGrowth: 0,
     yesterdayOrders: 0,
+    totalOrders: 0,
     todayProfit: 0,
     todayProfitGrowth: 0,
     yesterdayProfit: 0,
+    totalProfit: 0,
   },
 
   salesChart: [],
@@ -587,52 +614,6 @@ export const dashboardSlice = createSlice({
     },
     setTimePeriod: (state, action) => {
       state.timePeriod = action.payload;
-      // Dynamically simulate time period shifts on the sales chart
-      if (action.payload === 'Today') {
-        state.salesChart = [
-          { label: 'Mon', sales: 4.2, orders: 2.1 },
-          { label: 'Tue', sales: 5.8, orders: 3.2 },
-          { label: 'Wed', sales: 4.8, orders: 2.8 },
-          { label: 'Thu', sales: 6.2, orders: 4.1 },
-          { label: 'Fri', sales: 6.9, orders: 4.5 },
-          { label: 'Sat', sales: 7.8, orders: 5.6 },
-          { label: 'Sun', sales: 9.6, orders: 6.8 },
-        ];
-      } else if (action.payload === '7 Days') {
-        state.salesChart = [
-          { label: '12 Sep', sales: 3.8, orders: 1.9 },
-          { label: '13 Sep', sales: 4.5, orders: 2.4 },
-          { label: '14 Sep', sales: 5.2, orders: 3.1 },
-          { label: '15 Sep', sales: 6.0, orders: 3.8 },
-          { label: '16 Sep', sales: 6.8, orders: 4.2 },
-          { label: '17 Sep', sales: 7.4, orders: 5.0 },
-          { label: '18 Sep', sales: 9.2, orders: 6.4 },
-        ];
-      } else if (action.payload === '30 Days') {
-        state.salesChart = [
-          { label: 'W1', sales: 18.5, orders: 12.0 },
-          { label: 'W2', sales: 24.2, orders: 15.6 },
-          { label: 'W3', sales: 29.8, orders: 18.2 },
-          { label: 'W4', sales: 35.4, orders: 22.8 },
-        ];
-      } else if (action.payload === '6 Months') {
-        state.salesChart = [
-          { label: 'Apr', sales: 42.0, orders: 28.0 },
-          { label: 'May', sales: 54.5, orders: 34.0 },
-          { label: 'Jun', sales: 49.2, orders: 31.0 },
-          { label: 'Jul', sales: 65.0, orders: 42.0 },
-          { label: 'Aug', sales: 78.4, orders: 51.2 },
-          { label: 'Sep', sales: 88.6, orders: 59.0 },
-        ];
-      } else {
-        state.salesChart = [
-          { label: '2021', sales: 120, orders: 80 },
-          { label: '2022', sales: 185, orders: 110 },
-          { label: '2023', sales: 240, orders: 150 },
-          { label: '2024', sales: 310, orders: 195 },
-          { label: '2025', sales: 420, orders: 260 },
-        ];
-      }
     },
     setSearchQuery: (state, action) => {
       state.searchQuery = action.payload;
@@ -763,7 +744,15 @@ export const dashboardSlice = createSlice({
     builder
       .addCase(fetchDashboardData.fulfilled, (state, action) => {
         state.backendStatus = 'connected';
-        if (action.payload.metrics) state.metrics = { ...state.metrics, ...action.payload.metrics };
+        if (action.payload.metrics) {
+          state.metrics = { 
+            ...state.metrics, 
+            ...action.payload.metrics,
+            totalOrders: action.payload.metrics.totalOrders !== undefined 
+              ? action.payload.metrics.totalOrders 
+              : (action.payload.orders ? action.payload.orders.length : state.orders.length)
+          };
+        }
         if (action.payload.sales && Array.isArray(action.payload.sales)) state.salesChart = action.payload.sales;
         if (action.payload.topProducts && Array.isArray(action.payload.topProducts)) state.topPerformingProducts = action.payload.topProducts;
         if (action.payload.categoryPerformance && Array.isArray(action.payload.categoryPerformance)) state.categoryPerformance = action.payload.categoryPerformance;

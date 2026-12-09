@@ -45,20 +45,7 @@ export const DatabaseTablesView = () => {
     trend_rate NUMERIC(6, 2) NOT NULL DEFAULT 0.00,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );`,
-      rows: [
-        { id: 'p1', name: 'Smart Watch X1', category: 'Electronics', price: '₹ 2,499.00', stock: 500, today_sold: 12, revenue: '₹ 8,42,000', status: 'Growing', trend_rate: '+24.5%' },
-        { id: 'p2', name: 'Bluetooth Headphones', category: 'Electronics', price: '₹ 1,899.00', stock: 210, today_sold: 18, revenue: '₹ 6,81,000', status: 'Growing', trend_rate: '+18.2%' },
-        { id: 'p3', name: 'Running Shoes', category: 'Shoes', price: '₹ 2,299.00', stock: 320, today_sold: 28, revenue: '₹ 5,92,000', status: 'Trending', trend_rate: '+16.7%' },
-        { id: 'p4', name: 'Backpack', category: 'Accessories', price: '₹ 1,499.00', stock: 120, today_sold: 9, revenue: '₹ 4,12,000', status: 'Stable', trend_rate: '+12.3%' },
-        { id: 'p5', name: 'T-Shirt', category: 'Fashion', price: '₹ 799.00', stock: 450, today_sold: 22, revenue: '₹ 2,84,000', status: 'Growing', trend_rate: '+8.4%' },
-        { id: 'p6', name: 'Bluetooth Speaker', category: 'Electronics', price: '₹ 1,599.00', stock: 180, today_sold: 15, revenue: '₹ 3,40,000', status: 'Growing', trend_rate: '+14.7%' },
-        { id: 'p7', name: 'Wireless Earbuds', category: 'Electronics', price: '₹ 1,999.00', stock: 300, today_sold: 0, revenue: '₹ 1,50,000', status: 'Growing', trend_rate: '+9.2%' },
-        { id: 'p8', name: 'Smart Lamp', category: 'Home & Living', price: '₹ 1,299.00', stock: 200, today_sold: 0, revenue: '₹ 98,000', status: 'Growing', trend_rate: '+6.4%' },
-        { id: 'p9', name: 'Old Headphone', category: 'Electronics', price: '₹ 999.00', stock: 12, today_sold: 4, revenue: '₹ 85,000', status: 'Declining', trend_rate: '-12.4%' },
-        { id: 'p10', name: 'Classic Bag', category: 'Accessories', price: '₹ 1,199.00', stock: 8, today_sold: 2, revenue: '₹ 65,000', status: 'Declining', trend_rate: '-8.2%' },
-        { id: 'p11', name: 'Formal Shoes', category: 'Shoes', price: '₹ 2,999.00', stock: 15, today_sold: 3, revenue: '₹ 90,000', status: 'Declining', trend_rate: '-5.6%' },
-        { id: 'p12', name: 'Travel Bottle', category: 'Accessories', price: '₹ 599.00', stock: 18, today_sold: 5, revenue: '₹ 42,000', status: 'Growing', trend_rate: '+11.0%' },
-      ],
+      rows: [],
     },
 
     orders: {
@@ -75,14 +62,7 @@ export const DatabaseTablesView = () => {
     order_timestamp VARCHAR(100) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );`,
-      rows: [
-        { id: 'ORD-8821', customer_name: 'Sanjay Reddy', items_summary: 'Smart Watch X1 (1)', total_amount: '₹ 2,499.00', delivery_address: 'Chennai, TN', fulfillment_status: 'Shipped', order_timestamp: 'Today, 12:40 PM' },
-        { id: 'ORD-8820', customer_name: 'Deepa Nair', items_summary: 'Wireless Earbuds (2)', total_amount: '₹ 3,998.00', delivery_address: 'Bangalore, KA', fulfillment_status: 'Processing', order_timestamp: 'Today, 12:15 PM' },
-        { id: 'ORD-8819', customer_name: 'Rahul Sharma', items_summary: 'Running Shoes (1)', total_amount: '₹ 2,299.00', delivery_address: 'Mumbai, MH', fulfillment_status: 'Delivered', order_timestamp: 'Today, 11:30 AM' },
-        { id: 'ORD-8818', customer_name: 'Ananya Roy', items_summary: 'Smart Lamp (1)', total_amount: '₹ 1,299.00', delivery_address: 'Kolkata, WB', fulfillment_status: 'Shipped', order_timestamp: 'Today, 10:45 AM' },
-        { id: 'ORD-8817', customer_name: 'Manish Verma', items_summary: 'Backpack (1)', total_amount: '₹ 1,499.00', delivery_address: 'Delhi, DL', fulfillment_status: 'Delivered', order_timestamp: 'Today, 09:20 AM' },
-        { id: 'ORD-8816', customer_name: 'Karthik Raja', items_summary: 'Bluetooth Speaker (1)', total_amount: '₹ 1,599.00', delivery_address: 'Coimbatore, TN', fulfillment_status: 'Processing', order_timestamp: 'Today, 08:50 AM' },
-      ],
+      rows: [],
     },
 
     transactions: {
@@ -98,13 +78,7 @@ export const DatabaseTablesView = () => {
     payment_status VARCHAR(50) NOT NULL DEFAULT 'Completed',
     timestamp_text VARCHAR(100) NOT NULL
 );`,
-      rows: [
-        { id: 'TXN-9021', customer_name: 'Vignesh K.', purchased_items: 'Smart Watch X1', amount: '₹ 2,499.00', payment_method: 'UPI / NetBanking', payment_status: 'Completed', timestamp_text: '10 mins ago' },
-        { id: 'TXN-9020', customer_name: 'Priya Raman', purchased_items: 'Bluetooth Headphones', amount: '₹ 1,899.00', payment_method: 'Credit Card', payment_status: 'Completed', timestamp_text: '25 mins ago' },
-        { id: 'TXN-9019', customer_name: 'Arun Kumar', purchased_items: 'Running Shoes', amount: '₹ 2,299.00', payment_method: 'UPI / GPay', payment_status: 'Completed', timestamp_text: '42 mins ago' },
-        { id: 'TXN-9018', customer_name: 'Siddharth M.', purchased_items: 'Backpack & T-Shirt', amount: '₹ 2,298.00', payment_method: 'Debit Card', payment_status: 'Completed', timestamp_text: '1 hour ago' },
-        { id: 'TXN-9017', customer_name: 'Kavitha S.', purchased_items: 'Smart Lamp', amount: '₹ 1,299.00', payment_method: 'UPI / PhonePe', payment_status: 'Completed', timestamp_text: '1.5 hours ago' },
-      ],
+      rows: [],
     },
 
     dashboard_metrics: {
@@ -119,9 +93,7 @@ export const DatabaseTablesView = () => {
     today_orders INT NOT NULL,
     today_profit NUMERIC(14, 2) NOT NULL
 );`,
-      rows: [
-        { id: 1, total_products: 248, total_inventory: 48320, today_sales: '₹ 4,85,620.00', today_orders: 1248, today_profit: '₹ 1,24,850.00' }
-      ],
+      rows: [],
     },
 
     categories: {
@@ -150,12 +122,7 @@ export const DatabaseTablesView = () => {
     threshold INT NOT NULL DEFAULT 20,
     alert_level VARCHAR(20) DEFAULT 'CRITICAL'
 );`,
-      rows: [
-        { id: 1, product_name: 'Wireless Earbuds', remaining_units: 8, threshold: 20, alert_level: 'CRITICAL' },
-        { id: 2, product_name: 'Old Headphone', remaining_units: 12, threshold: 20, alert_level: 'CRITICAL' },
-        { id: 3, product_name: 'Running Shoes', remaining_units: 15, threshold: 20, alert_level: 'WARNING' },
-        { id: 4, product_name: 'Travel Bottle', remaining_units: 18, threshold: 20, alert_level: 'WARNING' },
-      ],
+      rows: [],
     },
 
     market_highlights: {
@@ -169,17 +136,7 @@ export const DatabaseTablesView = () => {
     change_value VARCHAR(50),
     badge_label VARCHAR(50)
 );`,
-      rows: [
-        { id: 1, section_type: 'TRENDING', product_name: 'Smart Watch X1', change_value: '+24.5%', badge_label: '-' },
-        { id: 2, section_type: 'TRENDING', product_name: 'Running Shoes', change_value: '+18.2%', badge_label: '-' },
-        { id: 3, section_type: 'TRENDING', product_name: 'Bluetooth Speaker', change_value: '+14.7%', badge_label: '-' },
-        { id: 4, section_type: 'NEWLY_LISTED', product_name: 'Gaming Mouse', change_value: '-', badge_label: 'NEW' },
-        { id: 5, section_type: 'NEWLY_LISTED', product_name: 'Travel Bottle', change_value: '-', badge_label: 'NEW' },
-        { id: 6, section_type: 'NEWLY_LISTED', product_name: 'Smart Lamp', change_value: '-', badge_label: 'NEW' },
-        { id: 7, section_type: 'DECLINING', product_name: 'Old Headphone', change_value: '-12.4%', badge_label: '-' },
-        { id: 8, section_type: 'DECLINING', product_name: 'Classic Bag', change_value: '-8.2%', badge_label: '-' },
-        { id: 9, section_type: 'DECLINING', product_name: 'Formal Shoes', change_value: '-5.6%', badge_label: '-' },
-      ],
+      rows: [],
     },
 
     system_settings: {
@@ -213,15 +170,7 @@ export const DatabaseTablesView = () => {
     sales_volume NUMERIC(10, 2) NOT NULL,
     orders_volume INT NOT NULL
 );`,
-      rows: [
-        { id: 1, period_type: 'Today', point_label: 'Mon', sales_volume: '₹ 4.2L', orders_volume: 210 },
-        { id: 2, period_type: 'Today', point_label: 'Tue', sales_volume: '₹ 5.8L', orders_volume: 290 },
-        { id: 3, period_type: 'Today', point_label: 'Wed', sales_volume: '₹ 4.8L', orders_volume: 240 },
-        { id: 4, period_type: 'Today', point_label: 'Thu', sales_volume: '₹ 6.2L', orders_volume: 310 },
-        { id: 5, period_type: 'Today', point_label: 'Fri', sales_volume: '₹ 6.9L', orders_volume: 345 },
-        { id: 6, period_type: 'Today', point_label: 'Sat', sales_volume: '₹ 7.8L', orders_volume: 390 },
-        { id: 7, period_type: 'Today', point_label: 'Sun', sales_volume: '₹ 9.6L', orders_volume: 480 },
-      ],
+      rows: [],
     },
 
     product_sizes: {
@@ -265,6 +214,9 @@ export const DatabaseTablesView = () => {
   const transactions = useSelector((state) => state.dashboard.transactions);
   const metrics = useSelector((state) => state.dashboard.metrics);
   const categoryPerformance = useSelector((state) => state.dashboard.categoryPerformance);
+  const lowStockAlerts = useSelector((state) => state.dashboard.lowStockAlerts) || [];
+  const marketHighlights = useSelector((state) => state.dashboard.marketHighlights) || {};
+  const salesChart = useSelector((state) => state.dashboard.salesChart) || [];
 
   // Bind live backend data from PostgreSQL into tables explorer
   if (Array.isArray(categoryPerformance) && tablesData.categories) {
@@ -331,14 +283,59 @@ export const DatabaseTablesView = () => {
   }
 
   if (metrics && tablesData.dashboard_metrics) {
-    tablesData.dashboard_metrics.rows = [{
+    tablesData.dashboard_metrics.rows = (metrics.totalProducts > 0 || metrics.todaySales > 0 || metrics.todayOrders > 0) ? [{
       id: 1,
       total_products: metrics.totalProducts,
       total_inventory: metrics.totalInventory,
       today_sales: `₹ ${Number(metrics.todaySales || 0).toLocaleString('en-IN')}`,
       today_orders: metrics.todayOrders,
       today_profit: `₹ ${Number(metrics.todayProfit || 0).toLocaleString('en-IN')}`
-    }];
+    }] : [];
+  }
+
+  if (tablesData.low_stock_alerts) {
+    tablesData.low_stock_alerts.rows = lowStockAlerts.map((ls, idx) => ({
+      id: ls.id || idx + 1,
+      product_name: ls.name || ls.product,
+      remaining_units: ls.remaining || ls.remainingUnits || 0,
+      threshold: 20,
+      alert_level: (ls.remaining || 0) < 10 ? 'CRITICAL' : 'WARNING'
+    }));
+  }
+
+  if (tablesData.market_highlights) {
+    const trending = (marketHighlights.trending || marketHighlights.trendingNow || []).map((t, idx) => ({
+      id: `T-${idx + 1}`,
+      section_type: 'TRENDING',
+      product_name: t.name,
+      change_value: t.change,
+      badge_label: '-'
+    }));
+    const newly = (marketHighlights.newlyListed || []).map((n, idx) => ({
+      id: `N-${idx + 1}`,
+      section_type: 'NEWLY_LISTED',
+      product_name: n.name,
+      change_value: '-',
+      badge_label: 'NEW'
+    }));
+    const declining = (marketHighlights.declining || []).map((d, idx) => ({
+      id: `D-${idx + 1}`,
+      section_type: 'DECLINING',
+      product_name: d.name,
+      change_value: d.change,
+      badge_label: '-'
+    }));
+    tablesData.market_highlights.rows = [...trending, ...newly, ...declining];
+  }
+
+  if (tablesData.sales_performance) {
+    tablesData.sales_performance.rows = salesChart.map((sp, idx) => ({
+      id: idx + 1,
+      period_type: 'Today',
+      point_label: sp.label,
+      sales_volume: `₹ ${Number(sp.sales || 0).toLocaleString('en-IN')}`,
+      orders_volume: sp.orders || 0
+    }));
   }
 
   const activeTableInfo = tablesData[selectedTable] || tablesData.products;
