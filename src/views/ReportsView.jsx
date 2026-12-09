@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import { API_BASE } from '../utils/api';
+import { authFetch } from '../utils/auth';
 import { 
   FileSpreadsheet, Download, FileText, Calendar, CheckCircle2, 
   Database, Table, Printer, RefreshCw, Search, Filter, 
@@ -63,7 +64,7 @@ export const ReportsView = () => {
 
       // 1. Fetch Product Sales & Performance Report
       const prodUrl = `${API_BASE}/reports/products${qs ? `?${qs}` : ''}`;
-      const prodRes = await fetch(prodUrl);
+      const prodRes = await authFetch(prodUrl);
       if (prodRes.ok) {
         const json = await prodRes.json();
         setReportData(json);
@@ -71,7 +72,7 @@ export const ReportsView = () => {
 
       // 2. Fetch Separate Stock Additions / Inward Records
       const addUrl = `${API_BASE}/reports/stock-additions${qs ? `?${qs}` : ''}`;
-      const addRes = await fetch(addUrl);
+      const addRes = await authFetch(addUrl);
       if (addRes.ok) {
         const addJson = await addRes.json();
         setStockAdditionsData(Array.isArray(addJson) ? addJson : []);

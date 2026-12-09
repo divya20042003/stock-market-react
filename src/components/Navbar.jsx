@@ -14,10 +14,11 @@ import {
   X,
   Menu,
   Sun,
-  Moon
+  Moon,
+  LogOut
 } from 'lucide-react';
 
-export const Navbar = () => {
+export const Navbar = ({ onLogout, adminUser = 'Admin' }) => {
   const dispatch = useDispatch();
   const { searchQuery, timePeriod, allProducts = [], orders = [], lowStock = [], theme = 'dark' } = useSelector((state) => state.dashboard);
 
@@ -260,15 +261,26 @@ export const Navbar = () => {
           )}
         </div>
 
-        {/* Admin Profile */}
+        {/* Admin Profile & Logout */}
         <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white font-bold text-xs sm:text-sm flex items-center justify-center ring-2 ring-blue-500/30">
-            A
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600 text-white font-bold text-xs sm:text-sm flex items-center justify-center ring-2 ring-blue-500/30 uppercase">
+            {adminUser.charAt(0) || 'A'}
           </div>
           <div className="text-left hidden md:block">
-            <div className="text-xs font-semibold text-white leading-tight">Admin</div>
+            <div className="text-xs font-semibold text-white leading-tight capitalize">{adminUser}</div>
             <div className="text-[10px] text-slate-400">Super Admin</div>
           </div>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sign Out"
+              className="ml-1 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-all flex items-center gap-1.5 text-xs font-medium cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          )}
         </div>
       </div>
     </header>

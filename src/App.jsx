@@ -1,8 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchDashboardData, closeSidebar } from './store/dashboardSlice';
 import { Navbar } from './components/Navbar';
 import { Sidebar } from './components/Sidebar';
+import { LoginPage } from './components/LoginPage';
+import { clearAuthSession, getAuthToken, getAuthUser, verifySession } from './utils/auth';
 import { DashboardView } from './views/DashboardView';
 import { ProductsView } from './views/ProductsView';
 import { MarketView } from './views/MarketView';
@@ -21,6 +23,9 @@ export default function App() {
   const activeTab = useSelector((state) => state.dashboard.activeTab);
   const isSidebarOpen = useSelector((state) => state.dashboard.isSidebarOpen);
   const theme = useSelector((state) => state.dashboard.theme || 'dark');
+  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(getAuthToken()));
+  const [authChecked, setAuthChecked] = useState(() => !getAuthToken());
+  const [adminUser, setAdminUser] = useState(() => getAuthUser());
 
   useEffect(() => {
     // Synchronize HTML root class with active theme
@@ -34,6 +39,30 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
+    let mounted = true;
+    if (getAuthToken()) {
+      verifySession().then((valid) => {
+        if (!mounted) return;
+        setIsAuthenticated(valid);
+        if (valid) setAdminUser(getAuthUser());
+        setAuthChecked(true);
+      });
+    } else {
+      setAuthChecked(true);
+    }
+
+    const handleUnauthorized = () => {
+      setIsAuthenticated(false);
+    };
+    window.addEventListener('pm:unauthorized', handleUnauthorized);
+    return () => {
+      mounted = false;
+      window.removeEventListener('pm:unauthorized', handleUnauthorized);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
     // Fetch live dashboard metrics from Java REST API
     dispatch(fetchDashboardData());
 
@@ -42,7 +71,18 @@ export default function App() {
       dispatch(fetchDashboardData());
     }, 10000);
     return () => clearInterval(timer);
-  }, [dispatch, activeTab]);
+  }, [dispatch, activeTab, isAuthenticated]);
+
+  const handleLoginSuccess = (username) => {
+    setAdminUser(username || 'Admin');
+    setIsAuthenticated(true);
+    setAuthChecked(true);
+  };
+
+  const handleLogout = () => {
+    clearAuthSession();
+    setIsAuthenticated(false);
+  };
 
   const renderCurrentView = () => {
     switch (activeTab) {
@@ -69,10 +109,22 @@ export default function App() {
     }
   };
 
+  if (!authChecked) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center ${theme === 'light' ? 'bg-[#F1F5F9] text-slate-800' : 'bg-[#0B1120] text-slate-300'}`}>
+        <div className="text-sm font-medium animate-pulse">Verifying admin session...</div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginPage onLoginSuccess={handleLoginSuccess} theme={theme} />;
+  }
+
   return (
     <div className={`min-h-screen ${theme === 'light' ? 'bg-[#F1F5F9] text-slate-800' : 'bg-[#0B1120] text-slate-100'} flex flex-col font-sans transition-colors duration-200`}>
       {/* Top Navbar with 3-Lines (Hamburger) Toggle */}
-      <Navbar />
+      <Navbar onLogout={handleLogout} adminUser={adminUser} />
 
       {/* Main Workspace Layout */}
       <div className="flex flex-1 overflow-hidden relative">

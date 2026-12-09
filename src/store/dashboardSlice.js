@@ -1,23 +1,24 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { API_BASE } from '../utils/api';
+import { authFetch } from '../utils/auth';
 
 export const fetchDashboardData = createAsyncThunk(
   'dashboard/fetchData',
   async (_, { rejectWithValue }) => {
     try {
       const [metricsRes, salesRes, topRes, catRes, newlyRes, recentRes, moveRes, lowStockRes, highlightsRes, ordersRes, txnsRes, productsRes] = await Promise.allSettled([
-        fetch(`${API_BASE}/dashboard/metrics`),
-        fetch(`${API_BASE}/dashboard/sales-performance`),
-        fetch(`${API_BASE}/dashboard/top-products`),
-        fetch(`${API_BASE}/dashboard/category-performance`),
-        fetch(`${API_BASE}/dashboard/newly-listed`),
-        fetch(`${API_BASE}/dashboard/recent-products`),
-        fetch(`${API_BASE}/dashboard/market-movement`),
-        fetch(`${API_BASE}/dashboard/low-stock`),
-        fetch(`${API_BASE}/dashboard/market-highlights`),
-        fetch(`${API_BASE}/orders`),
-        fetch(`${API_BASE}/sales/transactions`),
-        fetch(`${API_BASE}/products`),
+        authFetch(`${API_BASE}/dashboard/metrics`),
+        authFetch(`${API_BASE}/dashboard/sales-performance`),
+        authFetch(`${API_BASE}/dashboard/top-products`),
+        authFetch(`${API_BASE}/dashboard/category-performance`),
+        authFetch(`${API_BASE}/dashboard/newly-listed`),
+        authFetch(`${API_BASE}/dashboard/recent-products`),
+        authFetch(`${API_BASE}/dashboard/market-movement`),
+        authFetch(`${API_BASE}/dashboard/low-stock`),
+        authFetch(`${API_BASE}/dashboard/market-highlights`),
+        authFetch(`${API_BASE}/orders`),
+        authFetch(`${API_BASE}/sales/transactions`),
+        authFetch(`${API_BASE}/products`),
       ]);
 
       const result = {};
@@ -45,7 +46,7 @@ export const addProductToDb = createAsyncThunk(
   'dashboard/addProductToDb',
   async (productData, { dispatch }) => {
     try {
-      await fetch(`${API_BASE}/products`, {
+      await authFetch(`${API_BASE}/products`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(productData),
@@ -63,7 +64,7 @@ export const addStockToDb = createAsyncThunk(
   'dashboard/addStockToDb',
   async (stockData, { dispatch }) => {
     try {
-      await fetch(`${API_BASE}/products/stock`, {
+      await authFetch(`${API_BASE}/products/stock`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(stockData),
@@ -81,7 +82,7 @@ export const deleteProductFromDb = createAsyncThunk(
   'dashboard/deleteProductFromDb',
   async (productId, { dispatch }) => {
     try {
-      await fetch(`${API_BASE}/products?id=${encodeURIComponent(productId)}`, {
+      await authFetch(`${API_BASE}/products?id=${encodeURIComponent(productId)}`, {
         method: 'DELETE',
       });
       dispatch(fetchDashboardData());
@@ -97,7 +98,7 @@ export const updatePriceInDb = createAsyncThunk(
   'dashboard/updatePriceInDb',
   async (priceData, { dispatch }) => {
     try {
-      await fetch(`${API_BASE}/products/price`, {
+      await authFetch(`${API_BASE}/products/price`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(priceData),
@@ -115,7 +116,7 @@ export const addCategoryToDb = createAsyncThunk(
   'dashboard/addCategoryToDb',
   async (categoryData, { dispatch }) => {
     try {
-      await fetch(`${API_BASE}/categories`, {
+      await authFetch(`${API_BASE}/categories`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(categoryData),
@@ -137,7 +138,7 @@ export const deleteCategoryFromDb = createAsyncThunk(
       const param = isNum
         ? `id=${encodeURIComponent(categoryTarget)}`
         : `name=${encodeURIComponent(categoryTarget)}`;
-      await fetch(`${API_BASE}/categories?${param}`, {
+      await authFetch(`${API_BASE}/categories?${param}`, {
         method: 'DELETE',
       });
       dispatch(fetchDashboardData());
@@ -152,7 +153,7 @@ export const recordProductSale = createAsyncThunk(
   'dashboard/recordProductSale',
   async ({ productId, quantity, size, saleDate }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/products/sale`, {
+      const res = await authFetch(`${API_BASE}/products/sale`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId, quantity, size, saleDate }),
@@ -178,7 +179,7 @@ export const fetchProductSalesHistory = createAsyncThunk(
   async ({ productId, date }, { rejectWithValue }) => {
     try {
       const param = date ? `&date=${encodeURIComponent(date)}` : '';
-      const res = await fetch(`${API_BASE}/products/history?productId=${encodeURIComponent(productId)}${param}`);
+      const res = await authFetch(`${API_BASE}/products/history?productId=${encodeURIComponent(productId)}${param}`);
       if (!res.ok) throw new Error('Failed to fetch product history');
       return await res.json();
     } catch (e) {
@@ -193,7 +194,7 @@ export const fetchProductsWithDateFilter = createAsyncThunk(
   async (date, { rejectWithValue }) => {
     try {
       const url = date ? `${API_BASE}/products?date=${encodeURIComponent(date)}` : `${API_BASE}/products`;
-      const res = await fetch(url);
+      const res = await authFetch(url);
       if (!res.ok) throw new Error('Failed to fetch filtered products');
       return await res.json();
     } catch (e) {
@@ -206,7 +207,7 @@ export const updateSizeStockInDb = createAsyncThunk(
   'dashboard/updateSizeStockInDb',
   async ({ productId, size, stock }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/products/size-stock`, {
+      const res = await authFetch(`${API_BASE}/products/size-stock`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId, size, stock }),
@@ -228,7 +229,7 @@ export const addSizeToProductInDb = createAsyncThunk(
   'dashboard/addSizeToProductInDb',
   async ({ productId, size, stock }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/products/sizes/add`, {
+      const res = await authFetch(`${API_BASE}/products/sizes/add`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId, size, stock }),
@@ -250,7 +251,7 @@ export const deleteSizeFromProductInDb = createAsyncThunk(
   'dashboard/deleteSizeFromProductInDb',
   async ({ productId, size, sizeId }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/products/sizes/delete`, {
+      const res = await authFetch(`${API_BASE}/products/sizes/delete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId, size, sizeId }),
@@ -278,7 +279,7 @@ export const fetchStockAdditions = createAsyncThunk(
       if (productId) params.append('productId', productId);
       const qs = params.toString();
       const url = `${API_BASE}/reports/stock-additions${qs ? `?${qs}` : ''}`;
-      const res = await fetch(url);
+      const res = await authFetch(url);
       if (!res.ok) throw new Error('Failed to fetch stock additions');
       return await res.json();
     } catch (e) {
@@ -292,7 +293,7 @@ export const updateProductCategoryInDb = createAsyncThunk(
   'dashboard/updateProductCategoryInDb',
   async ({ productId, productName, category }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/products/category`, {
+      const res = await authFetch(`${API_BASE}/products/category`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId, productName, category }),
@@ -314,7 +315,7 @@ export const createCustomerOrderToDb = createAsyncThunk(
   'dashboard/createCustomerOrderToDb',
   async ({ productId, customerName, quantity, size, sizes, address, status, paidAmount, billingType, paymentMethod, paymentNote, unitPrice, gstRate, totalAmount }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/orders`, {
+      const res = await authFetch(`${API_BASE}/orders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -351,7 +352,7 @@ export const updateOrderInDb = createAsyncThunk(
   'dashboard/updateOrderInDb',
   async ({ orderId, customerName, items, total, paidAmount, balanceAmount, paymentStatus, status, address, billingType, paymentMethod, paymentNote }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/orders/update`, {
+      const res = await authFetch(`${API_BASE}/orders/update`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -386,7 +387,7 @@ export const fetchCustomerHistory = createAsyncThunk(
   'dashboard/fetchCustomerHistory',
   async (customerName, { rejectWithValue }) => {
     try {
-      const res = await fetch(`${API_BASE}/orders?customer=${encodeURIComponent(customerName)}`);
+      const res = await authFetch(`${API_BASE}/orders?customer=${encodeURIComponent(customerName)}`);
       if (!res.ok) throw new Error('Failed to fetch customer history');
       return await res.json();
     } catch (e) {
@@ -400,7 +401,7 @@ export const recordOrderPaymentInDb = createAsyncThunk(
   'dashboard/recordOrderPaymentInDb',
   async ({ orderId, customerName, paymentDate, amount, paymentMethod, note }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/orders/payment`, {
+      const res = await authFetch(`${API_BASE}/orders/payment`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId, customerName, paymentDate, amount, paymentMethod, note }),
@@ -422,7 +423,7 @@ export const deleteOrderPaymentFromDb = createAsyncThunk(
   'dashboard/deleteOrderPaymentFromDb',
   async ({ paymentId, orderId, restock = false }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/orders/payment?id=${encodeURIComponent(paymentId)}&restock=${restock ? 'true' : 'false'}`, {
+      const res = await authFetch(`${API_BASE}/orders/payment?id=${encodeURIComponent(paymentId)}&restock=${restock ? 'true' : 'false'}`, {
         method: 'DELETE',
       });
       if (!res.ok) {
@@ -442,7 +443,7 @@ export const updateProductProfitMarginInDb = createAsyncThunk(
   'dashboard/updateProductProfitMarginInDb',
   async ({ productId, profitMargin, estProfitAmount, costPrice }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/products/profit-margin`, {
+      const res = await authFetch(`${API_BASE}/products/profit-margin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId, profitMargin, estProfitAmount, costPrice }),
@@ -466,7 +467,7 @@ export const deleteOrderFromDb = createAsyncThunk(
     try {
       const orderId = typeof arg === 'string' ? arg : arg.orderId;
       const restock = typeof arg === 'object' && arg.restock ? true : false;
-      const res = await fetch(`${API_BASE}/orders?id=${encodeURIComponent(orderId)}&restock=${restock ? 'true' : 'false'}`, {
+      const res = await authFetch(`${API_BASE}/orders?id=${encodeURIComponent(orderId)}&restock=${restock ? 'true' : 'false'}`, {
         method: 'DELETE',
       });
       if (!res.ok) {
@@ -485,7 +486,7 @@ export const clearAllOrdersFromDb = createAsyncThunk(
   'dashboard/clearAllOrdersFromDb',
   async (_, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/orders`, {
+      const res = await authFetch(`${API_BASE}/orders`, {
         method: 'DELETE',
       });
       if (!res.ok) {
@@ -505,7 +506,7 @@ export const deleteTransactionFromDb = createAsyncThunk(
   'dashboard/deleteTransactionFromDb',
   async ({ txnId, restoreStock = true }, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/sales/transactions?id=${encodeURIComponent(txnId)}&restoreStock=${restoreStock}`, {
+      const res = await authFetch(`${API_BASE}/sales/transactions?id=${encodeURIComponent(txnId)}&restoreStock=${restoreStock}`, {
         method: 'DELETE',
       });
       if (!res.ok) {
@@ -524,7 +525,7 @@ export const clearAllTransactionsFromDb = createAsyncThunk(
   'dashboard/clearAllTransactionsFromDb',
   async (_, { dispatch }) => {
     try {
-      const res = await fetch(`${API_BASE}/sales/transactions?id=all`, {
+      const res = await authFetch(`${API_BASE}/sales/transactions?id=all`, {
         method: 'DELETE',
       });
       if (!res.ok) {
